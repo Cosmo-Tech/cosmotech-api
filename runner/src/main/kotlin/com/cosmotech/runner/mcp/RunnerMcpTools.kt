@@ -22,6 +22,7 @@ import software.amazon.awssdk.services.s3.model.NoSuchKeyException
 
 const val LIST_OUTPUT_FILES_TOOL = "list_output_file_names"
 const val DOWNLOAD_OUTPUT_FILE_TOOL = "download_output_file"
+private const val DOWNLOAD_OUTPUT_FILE_MAX_END_LINE = 1000
 
 private const val S3_LISTING_OUTPUT_FILES_ERROR_MESSAGE =
     "Something wrong happened when listing output files"
@@ -92,6 +93,7 @@ class RunnerMcpTools(
               "The connected user should have access to the runner to download a file. " +
               "'..' is not allowed in output file name  (security issue). " +
               "Lines are 1-based, inclusive and do not count the header line. " +
+              "The endLine parameter must be less than or equal to $DOWNLOAD_OUTPUT_FILE_MAX_END_LINE. " +
               "The CSV header is always returned as the first line of the response.",
   )
   fun downloadOutputFile(
@@ -101,13 +103,19 @@ class RunnerMcpTools(
       @McpToolParam(description = "the output file name") outputFileName: String,
       @McpToolParam(description = "the first data line to return (1-based, header excluded)")
       startLine: Int,
-      @McpToolParam(description = "the last data line to return (inclusive, header excluded)")
+      @McpToolParam(
+          description =
+              "the last data line to return (inclusive, header excluded, max $DOWNLOAD_OUTPUT_FILE_MAX_END_LINE)",
+      )
       endLine: Int,
   ): String {
     require(".." !in outputFileName) { "Invalid filename: '$outputFileName'. '..' is not allowed" }
     require(startLine >= 1) { "Invalid startLine: '$startLine'. It must be greater than 0" }
     require(endLine >= startLine) {
       "Invalid endLine: '$endLine'. It must be greater than or equal to startLine ($startLine)"
+    }
+    require(endLine <= DOWNLOAD_OUTPUT_FILE_MAX_END_LINE) {
+      "Invalid endLine: '$endLine'. It must be less than or equal to $DOWNLOAD_OUTPUT_FILE_MAX_END_LINE"
     }
     runnerApiService.getRunner(organizationId, workspaceId, runnerId)
 
