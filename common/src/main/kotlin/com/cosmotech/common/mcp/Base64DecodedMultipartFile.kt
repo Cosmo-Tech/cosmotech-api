@@ -10,6 +10,7 @@ import org.springframework.web.multipart.MultipartFile
 
 const val MAX_FILE_SIZE_MB = 10
 const val MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024
+const val MAX_BASE64_LENGTH_SIZE = 4 * ((MAX_FILE_SIZE_BYTES + 2) / 3)
 
 /** In-memory [MultipartFile] so MCP uploads go through the same validation as REST uploads. */
 class Base64DecodedMultipartFile(
@@ -19,7 +20,7 @@ class Base64DecodedMultipartFile(
 
   companion object {
     fun of(fileName: String, base64Content: String): Base64DecodedMultipartFile {
-      require(base64Content.length <= 4 * ((MAX_FILE_SIZE_BYTES + 2) / 3)) {
+      require(base64Content.length <= MAX_BASE64_LENGTH_SIZE) {
         "File '$fileName' exceeds the maximum size of $MAX_FILE_SIZE_MB MiB ($MAX_FILE_SIZE_BYTES bytes)"
       }
       val content =
