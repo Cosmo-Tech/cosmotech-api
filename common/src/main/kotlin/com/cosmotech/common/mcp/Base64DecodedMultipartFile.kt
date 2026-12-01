@@ -19,6 +19,9 @@ class Base64DecodedMultipartFile(
 
   companion object {
     fun of(fileName: String, base64Content: String): Base64DecodedMultipartFile {
+      require(base64Content.length <= 4 * ((MAX_FILE_SIZE_BYTES + 2) / 3)) {
+        "File '$fileName' exceeds the maximum size of $MAX_FILE_SIZE_MB MiB ($MAX_FILE_SIZE_BYTES bytes)"
+      }
       val content =
           try {
             Base64.getDecoder().decode(base64Content)
