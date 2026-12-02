@@ -412,15 +412,61 @@ class OrganizationControllerTests : ControllerTestBase() {
   }
 
   @Test
-  fun update_organization_as_organization_user() {
+  fun update_organization_as_organization_user_with_no_access() {
+
+    val organizationId =
+        createOrganizationAndReturnId(
+            mvc,
+            constructOrganizationCreateRequest(),
+        )
     mvc.perform(
-            patch("/organizations/my-org-id")
+            patch("/organizations/$organizationId")
                 .contentType(MediaType.APPLICATION_JSON)
                 .withOrganizationUserHeader()
                 .content(MINIMAL_ORGANIZATION_REQUEST_CREATION)
                 .accept(MediaType.APPLICATION_JSON),
         )
         .andExpect(status().isForbidden)
+        .andExpect(
+            jsonPath("$.detail")
+                .value("RBAC $organizationId - User does not have permission write"),
+        )
+        .andDo(MockMvcResultHandlers.print())
+  }
+
+  @Test
+  fun update_organization_as_organization_user_with_access() {
+
+    val organizationId =
+        createOrganizationAndReturnId(
+            mvc,
+            constructOrganizationCreateRequest(
+                security =
+                    OrganizationSecurity(
+                        default = ROLE_NONE,
+                        accessControlList =
+                            mutableListOf(
+                                OrganizationAccessControl(
+                                    id = ORGANIZATION_USER_EMAIL,
+                                    role = ROLE_EDITOR,
+                                ),
+                                OrganizationAccessControl(
+                                    id = PLATFORM_ADMIN_EMAIL,
+                                    role = ROLE_ADMIN,
+                                ),
+                            ),
+                    ),
+            ),
+        )
+
+    mvc.perform(
+            patch("/organizations/$organizationId")
+                .contentType(MediaType.APPLICATION_JSON)
+                .withOrganizationUserHeader()
+                .content(MINIMAL_ORGANIZATION_REQUEST_CREATION)
+                .accept(MediaType.APPLICATION_JSON),
+        )
+        .andExpect(status().is2xxSuccessful)
         .andDo(MockMvcResultHandlers.print())
   }
 
