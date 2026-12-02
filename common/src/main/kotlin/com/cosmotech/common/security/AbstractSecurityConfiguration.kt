@@ -297,7 +297,8 @@ internal fun endpointSecurityWriters(
         ),
         CsmSecurityEndpointsRolesWriter(
             paths = PATHS_ORGANIZATIONS,
-            roles = arrayOf(SCOPE_ORGANIZATION_WRITE),
+            roles =
+                arrayOf(ROLE_ORGANIZATION_USER, SCOPE_ORGANIZATION_WRITE, customOrganizationUser),
             customAdmin = customOrganizationAdmin,
         ),
         CsmSecurityEndpointsRolesWriter(
@@ -307,7 +308,7 @@ internal fun endpointSecurityWriters(
         ),
         CsmSecurityEndpointsRolesWriter(
             paths = PATHS_WORKSPACES,
-            roles = arrayOf(SCOPE_WORKSPACE_WRITE),
+            roles = arrayOf(ROLE_ORGANIZATION_USER, SCOPE_WORKSPACE_WRITE, customOrganizationUser),
             customAdmin = customOrganizationAdmin,
         ),
         CsmSecurityEndpointsRolesWriter(

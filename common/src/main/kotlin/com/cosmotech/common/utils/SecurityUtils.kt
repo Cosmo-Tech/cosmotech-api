@@ -60,7 +60,8 @@ fun getCurrentAccountGroups(configuration: CsmPlatformProperties): List<String> 
         jwt.jwtClaimsSet.getStringListClaim(configuration.authorization.groupJwtClaim)
             ?: emptyList()
       } catch (e: ParseException) {
-        JSONObjectUtils.parse(it)[configuration.authorization.groupJwtClaim] as List<String>
+        JSONObjectUtils.parse(it)[configuration.authorization.groupJwtClaim] as? List<String>
+            ?: emptyList()
       }
     }
 
@@ -71,7 +72,8 @@ fun getCurrentAuthenticatedRoles(configuration: CsmPlatformProperties): List<Str
         jwt.jwtClaimsSet.getStringListClaim(configuration.authorization.rolesJwtClaim)
             ?: emptyList()
       } catch (e: ParseException) {
-        JSONObjectUtils.parse(it)[configuration.authorization.rolesJwtClaim] as List<String>
+        JSONObjectUtils.parse(it)[configuration.authorization.rolesJwtClaim] as? List<String>
+            ?: emptyList()
       }
     }
 
