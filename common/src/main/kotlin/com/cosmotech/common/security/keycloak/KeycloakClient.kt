@@ -6,7 +6,6 @@ import com.cosmotech.common.config.CsmPlatformProperties
 import com.cosmotech.common.exceptions.CsmResourceNotFoundException
 import com.cosmotech.common.rbac.model.RbacAccessControl
 import com.cosmotech.common.security.ROLE_ORGANIZATION_USER
-import com.cosmotech.common.security.ROLE_ORGANIZATION_VIEWER
 import com.cosmotech.common.security.ROLE_PLATFORM_ADMIN
 import com.cosmotech.common.security.keycloak.KeycloakConstants.FILTER_ATTRIBUTE
 import com.cosmotech.common.security.keycloak.KeycloakConstants.FILTER_VALUE
@@ -147,7 +146,6 @@ class KeycloakClient(
     return when {
       roles.contains(ROLE_PLATFORM_ADMIN) -> ROLE_PLATFORM_ADMIN
       roles.contains(ROLE_ORGANIZATION_USER) -> ROLE_ORGANIZATION_USER
-      roles.contains(ROLE_ORGANIZATION_VIEWER) -> ROLE_ORGANIZATION_VIEWER
       else -> ""
     }
   }

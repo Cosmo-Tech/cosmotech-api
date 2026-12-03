@@ -7,7 +7,6 @@ import com.cosmotech.common.security.filters.ApiKeyAuthenticationFilter
 import org.springaicommunity.mcp.security.server.config.McpServerOAuth2Configurer
 import org.springframework.http.HttpMethod
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
-import org.springframework.security.config.annotation.web.configurers.AuthorizeHttpRequestsConfigurer
 import org.springframework.security.web.access.intercept.AuthorizationFilter
 import org.springframework.security.web.context.DelegatingSecurityContextRepository
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository
@@ -19,23 +18,6 @@ import org.springframework.web.cors.CorsConfiguration
 // Business roles
 const val ROLE_PLATFORM_ADMIN = "Platform.Admin"
 const val ROLE_ORGANIZATION_USER = "Organization.User"
-const val ROLE_ORGANIZATION_VIEWER = "Organization.Viewer"
-
-// Allowed read scopes
-const val SCOPE_ORGANIZATION_READ = "SCOPE_csm.organization.read"
-const val SCOPE_DATASET_READ = "SCOPE_csm.dataset.read"
-const val SCOPE_SOLUTION_READ = "SCOPE_csm.solution.read"
-const val SCOPE_WORKSPACE_READ = "SCOPE_csm.workspace.read"
-const val SCOPE_RUN_READ = "SCOPE_csm.run.read"
-const val SCOPE_RUNNER_READ = "SCOPE_csm.runner.read"
-
-// Allowed write scopes
-const val SCOPE_ORGANIZATION_WRITE = "SCOPE_csm.organization.write"
-const val SCOPE_DATASET_WRITE = "SCOPE_csm.dataset.write"
-const val SCOPE_SOLUTION_WRITE = "SCOPE_csm.solution.write"
-const val SCOPE_WORKSPACE_WRITE = "SCOPE_csm.workspace.write"
-const val SCOPE_RUN_WRITE = "SCOPE_csm.run.write"
-const val SCOPE_RUNNER_WRITE = "SCOPE_csm.runner.write"
 
 // Path Datasets
 val PATHS_DATASETS =
@@ -154,7 +136,20 @@ val endpointSecurityMcp =
     )
 
 // Endpoints roles
-val endpointSecurityPublic =
+val securedEndpoints =
+    PATHS_DATASETS.asSequence()
+        .plus(PATHS_ORGANIZATIONS)
+        .plus(PATHS_SOLUTIONS)
+        .plus(PATHS_WORKSPACES)
+        .plus(PATHS_WORKSPACES_FILES)
+        .plus(PATHS_RUNNERS)
+        .plus(PATHS_RUNS)
+        .plus(PATHS_IAMINFO_GROUPS)
+        .plus(PATHS_IAMINFO_MEMBERS)
+        .plus(PATHS_ABOUT)
+
+// Endpoints roles
+val publicEndpoints =
     listOf(
         "/actuator/prometheus",
         "/actuator/health/**",
@@ -170,162 +165,10 @@ val endpointSecurityPublic =
         "/error",
     )
 
-@Suppress("LongMethod")
-internal fun endpointSecurityReaders(
-    customOrganizationAdmin: String,
-    customOrganizationUser: String,
-    customOrganizationViewer: String,
-) =
-    listOf(
-        CsmSecurityEndpointsRolesReader(
-            paths = PATHS_ABOUT,
-            roles =
-                arrayOf(
-                    ROLE_ORGANIZATION_USER,
-                    ROLE_ORGANIZATION_VIEWER,
-                    customOrganizationUser,
-                    customOrganizationViewer,
-                ),
-            customAdmin = customOrganizationAdmin,
-        ),
-        CsmSecurityEndpointsRolesReader(
-            paths = PATHS_IAMINFO_GROUPS,
-            roles =
-                arrayOf(
-                    ROLE_ORGANIZATION_USER,
-                    ROLE_ORGANIZATION_VIEWER,
-                    customOrganizationUser,
-                    customOrganizationViewer,
-                ),
-            customAdmin = customOrganizationAdmin,
-        ),
-        CsmSecurityEndpointsRolesReader(
-            paths = PATHS_IAMINFO_MEMBERS,
-            roles = arrayOf(),
-            customAdmin = customOrganizationAdmin,
-        ),
-        CsmSecurityEndpointsRolesReader(
-            paths = PATHS_DATASETS,
-            roles =
-                arrayOf(
-                    ROLE_ORGANIZATION_USER,
-                    ROLE_ORGANIZATION_VIEWER,
-                    SCOPE_DATASET_READ,
-                    SCOPE_DATASET_WRITE,
-                    customOrganizationUser,
-                    customOrganizationViewer,
-                ),
-            customAdmin = customOrganizationAdmin,
-        ),
-        CsmSecurityEndpointsRolesReader(
-            paths = PATHS_ORGANIZATIONS,
-            roles =
-                arrayOf(
-                    ROLE_ORGANIZATION_USER,
-                    ROLE_ORGANIZATION_VIEWER,
-                    SCOPE_ORGANIZATION_READ,
-                    SCOPE_ORGANIZATION_WRITE,
-                    customOrganizationUser,
-                    customOrganizationViewer,
-                ),
-            customAdmin = customOrganizationAdmin,
-        ),
-        CsmSecurityEndpointsRolesReader(
-            paths = PATHS_SOLUTIONS,
-            roles =
-                arrayOf(
-                    ROLE_ORGANIZATION_USER,
-                    ROLE_ORGANIZATION_VIEWER,
-                    SCOPE_SOLUTION_READ,
-                    SCOPE_SOLUTION_WRITE,
-                    customOrganizationUser,
-                    customOrganizationViewer,
-                ),
-            customAdmin = customOrganizationAdmin,
-        ),
-        CsmSecurityEndpointsRolesReader(
-            paths = PATHS_WORKSPACES,
-            roles =
-                arrayOf(
-                    ROLE_ORGANIZATION_USER,
-                    ROLE_ORGANIZATION_VIEWER,
-                    SCOPE_WORKSPACE_READ,
-                    SCOPE_WORKSPACE_WRITE,
-                    customOrganizationUser,
-                    customOrganizationViewer,
-                ),
-            customAdmin = customOrganizationAdmin,
-        ),
-        CsmSecurityEndpointsRolesReader(
-            paths = PATHS_RUNS,
-            roles =
-                arrayOf(
-                    ROLE_ORGANIZATION_USER,
-                    ROLE_ORGANIZATION_VIEWER,
-                    SCOPE_RUN_READ,
-                    SCOPE_RUN_WRITE,
-                    customOrganizationUser,
-                    customOrganizationViewer,
-                ),
-            customAdmin = customOrganizationAdmin,
-        ),
-        CsmSecurityEndpointsRolesReader(
-            paths = PATHS_RUNNERS,
-            roles =
-                arrayOf(
-                    ROLE_ORGANIZATION_USER,
-                    ROLE_ORGANIZATION_VIEWER,
-                    SCOPE_RUNNER_READ,
-                    SCOPE_RUNNER_WRITE,
-                    customOrganizationUser,
-                    customOrganizationViewer,
-                ),
-            customAdmin = customOrganizationAdmin,
-        ),
-    )
-
-@Suppress("LongMethod")
-internal fun endpointSecurityWriters(
-    customOrganizationAdmin: String,
-    customOrganizationUser: String,
-) =
-    listOf(
-        CsmSecurityEndpointsRolesWriter(
-            paths = PATHS_DATASETS,
-            roles = arrayOf(ROLE_ORGANIZATION_USER, SCOPE_DATASET_WRITE, customOrganizationUser),
-            customAdmin = customOrganizationAdmin,
-        ),
-        CsmSecurityEndpointsRolesWriter(
-            paths = PATHS_ORGANIZATIONS,
-            roles =
-                arrayOf(ROLE_ORGANIZATION_USER, SCOPE_ORGANIZATION_WRITE, customOrganizationUser),
-            customAdmin = customOrganizationAdmin,
-        ),
-        CsmSecurityEndpointsRolesWriter(
-            paths = PATHS_SOLUTIONS,
-            roles = arrayOf(ROLE_ORGANIZATION_USER, SCOPE_SOLUTION_WRITE, customOrganizationUser),
-            customAdmin = customOrganizationAdmin,
-        ),
-        CsmSecurityEndpointsRolesWriter(
-            paths = PATHS_WORKSPACES,
-            roles = arrayOf(ROLE_ORGANIZATION_USER, SCOPE_WORKSPACE_WRITE, customOrganizationUser),
-            customAdmin = customOrganizationAdmin,
-        ),
-        CsmSecurityEndpointsRolesWriter(
-            paths = PATHS_RUNS,
-            roles = arrayOf(ROLE_ORGANIZATION_USER, SCOPE_RUN_WRITE, customOrganizationUser),
-            customAdmin = customOrganizationAdmin,
-        ),
-        CsmSecurityEndpointsRolesWriter(
-            paths = PATHS_RUNNERS,
-            roles = arrayOf(ROLE_ORGANIZATION_USER, SCOPE_RUNNER_WRITE, customOrganizationUser),
-            customAdmin = customOrganizationAdmin,
-        ),
-        CsmSecurityEndpointsRolesWriter(
-            paths = PATHS_WORKSPACES_FILES,
-            roles = arrayOf(ROLE_ORGANIZATION_USER, SCOPE_WORKSPACE_WRITE, customOrganizationUser),
-            customAdmin = customOrganizationAdmin,
-        ),
+val restrictedCallableMethodForUsers =
+    mapOf(
+        "/organizations" to listOf(HttpMethod.GET, HttpMethod.PATCH, HttpMethod.DELETE),
+        "/iaminfo/members" to emptyList(),
     )
 
 @Suppress("LongMethod")
@@ -335,7 +178,6 @@ abstract class AbstractSecurityConfiguration {
       http: HttpSecurity,
       organizationAdminGroup: String,
       organizationUserGroup: String,
-      organizationViewerGroup: String,
       csmPlatformProperties: CsmPlatformProperties,
   ): HttpSecurity {
     val corsHttpMethodsAllowed =
@@ -381,25 +223,51 @@ abstract class AbstractSecurityConfiguration {
               )
               .permitAll()
           // Public paths
-          endpointSecurityPublic.forEach { path ->
+          publicEndpoints.forEach { path ->
             requests
                 .requestMatchers(
                     PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, path),
                 )
                 .permitAll()
           }
-          // Endpoint security for reader roles
-          endpointSecurityReaders(
+
+          val platformRoles =
+              setOf(
+                  ROLE_ORGANIZATION_USER,
+                  ROLE_PLATFORM_ADMIN,
                   organizationAdminGroup,
                   organizationUserGroup,
-                  organizationViewerGroup,
               )
-              .forEach { endpointsRoles -> endpointsRoles.applyRoles(requests) }
-
-          // Endpoint security for writer roles
-          endpointSecurityWriters(organizationAdminGroup, organizationUserGroup).forEach {
-              endpointsRoles ->
-            endpointsRoles.applyRoles(requests)
+          val adminRoles =
+              setOf(
+                  ROLE_PLATFORM_ADMIN,
+                  organizationAdminGroup,
+              )
+          securedEndpoints.forEach { path ->
+            if (restrictedCallableMethodForUsers.containsKey(path)) {
+              val allowedMethods = restrictedCallableMethodForUsers.getOrDefault(path, emptyList())
+              allowedMethods.forEach { method ->
+                requests
+                    .requestMatchers(PathPatternRequestMatcher.withDefaults().matcher(method, path))
+                    .hasAnyAuthority(*platformRoles.toTypedArray())
+              }
+              // All other methods on this path are admin-only
+              HttpMethod.values()
+                  .filterNot { it in allowedMethods }
+                  .forEach { method ->
+                    requests
+                        .requestMatchers(
+                            PathPatternRequestMatcher.withDefaults().matcher(method, path),
+                        )
+                        .hasAnyAuthority(*adminRoles.toTypedArray())
+                  }
+            } else {
+              HttpMethod.values().forEach { method ->
+                requests
+                    .requestMatchers(PathPatternRequestMatcher.withDefaults().matcher(method, path))
+                    .hasAnyAuthority(*platformRoles.toTypedArray())
+              }
+            }
           }
 
           requests.anyRequest().authenticated()
@@ -413,73 +281,5 @@ abstract class AbstractSecurityConfiguration {
             metadata.scope("mcp")
           }
         }
-  }
-}
-
-internal class CsmSecurityEndpointsRolesWriter(
-    val customAdmin: String,
-    val paths: List<String>,
-    val roles: Array<String>,
-) {
-
-  @Suppress("SpreadOperator")
-  fun applyRoles(
-      requests:
-          AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry,
-  ) {
-    val authoritiesList = addAdminRolesIfNotAlreadyDefined(this.roles)
-    this.paths.forEach { path ->
-      requests
-          .requestMatchers(PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, path))
-          .hasAnyAuthority(*authoritiesList.toTypedArray())
-          .requestMatchers(PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.PATCH, path))
-          .hasAnyAuthority(*authoritiesList.toTypedArray())
-          .requestMatchers(
-              PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.DELETE, path),
-          )
-          .hasAnyAuthority(*authoritiesList.toTypedArray())
-    }
-  }
-
-  private fun addAdminRolesIfNotAlreadyDefined(roles: Array<String>): List<String> {
-    val authoritiesList = roles.toSet().toMutableList()
-    if (ROLE_PLATFORM_ADMIN !in authoritiesList) {
-      authoritiesList.add(ROLE_PLATFORM_ADMIN)
-    }
-    if (customAdmin !in authoritiesList) {
-      authoritiesList.add(customAdmin)
-    }
-    return authoritiesList.toList()
-  }
-}
-
-internal class CsmSecurityEndpointsRolesReader(
-    val customAdmin: String,
-    val paths: List<String>,
-    val roles: Array<String>,
-) {
-
-  @Suppress("SpreadOperator")
-  fun applyRoles(
-      requests:
-          AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry,
-  ) {
-    val authoritiesList = addAdminRolesIfNotAlreadyDefined(this.roles)
-    this.paths.forEach { path ->
-      requests
-          .requestMatchers(PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, path))
-          .hasAnyAuthority(*authoritiesList.toTypedArray())
-    }
-  }
-
-  private fun addAdminRolesIfNotAlreadyDefined(roles: Array<String>): List<String> {
-    val authoritiesList = roles.toSet().toMutableList()
-    if (ROLE_PLATFORM_ADMIN !in authoritiesList) {
-      authoritiesList.add(ROLE_PLATFORM_ADMIN)
-    }
-    if (customAdmin !in authoritiesList) {
-      authoritiesList.add(customAdmin)
-    }
-    return authoritiesList.toList()
   }
 }

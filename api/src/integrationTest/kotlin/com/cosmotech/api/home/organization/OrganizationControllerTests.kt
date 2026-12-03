@@ -9,7 +9,6 @@ import com.cosmotech.api.home.Constants.PUBLIC_GROUP_NAME
 import com.cosmotech.api.home.Constants.UNKNOWN_IDENTITY
 import com.cosmotech.api.home.ControllerTestBase
 import com.cosmotech.api.home.ControllerTestUtils.OrganizationUtils.constructOrganizationCreateRequest
-import com.cosmotech.api.home.ControllerTestUtils.OrganizationUtils.createOrganizationAndReturnId
 import com.cosmotech.api.home.organization.OrganizationConstants.NEW_ORGANIZATION_NAME
 import com.cosmotech.api.home.organization.OrganizationConstants.NEW_USER_ID
 import com.cosmotech.api.home.organization.OrganizationConstants.NEW_USER_ROLE
@@ -19,8 +18,6 @@ import com.cosmotech.api.home.organization.OrganizationConstants.RequestContent.
 import com.cosmotech.api.home.organization.OrganizationConstants.RequestContent.MINIMAL_ORGANIZATION_REQUEST_CREATION
 import com.cosmotech.api.home.organization.OrganizationConstants.RequestContent.MINIMAL_ORGANIZATION_REQUEST_UPDATE
 import com.cosmotech.api.home.organization.OrganizationConstants.RequestContent.ORGANIZATION_REQUEST_CREATION_WITH_ACCESSES
-import com.cosmotech.api.home.withOrganizationUserHeader
-import com.cosmotech.api.home.withPlatformAdminHeader
 import com.cosmotech.common.rbac.ROLE_ADMIN
 import com.cosmotech.common.rbac.ROLE_EDITOR
 import com.cosmotech.common.rbac.ROLE_NONE
@@ -38,7 +35,8 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*
 import org.springframework.test.web.servlet.result.MockMvcResultHandlers
-import org.springframework.test.web.servlet.result.MockMvcResultMatchers.*
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
 @ActiveProfiles(profiles = ["test"])
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -190,7 +188,9 @@ class OrganizationControllerTests : ControllerTestBase() {
 
     val organizationId = createOrganizationAndReturnId(mvc, constructOrganizationCreateRequest())
 
-    mvc.perform(delete("/organizations/$organizationId").withPlatformAdminHeader().with(csrf()))
+    mvc.perform(
+            delete("/organizations/$organizationId").withPlatformAdminHeader().with(csrf()),
+        )
         .andExpect(status().is2xxSuccessful)
         .andDo(MockMvcResultHandlers.print())
         .andDo(document("organizations/{organization_id}/DELETE"))

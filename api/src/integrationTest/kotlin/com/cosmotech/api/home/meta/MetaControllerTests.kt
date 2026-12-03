@@ -3,7 +3,6 @@
 package com.cosmotech.api.home.meta
 
 import com.cosmotech.api.home.ControllerTestBase
-import com.cosmotech.api.home.withPlatformAdminHeader
 import kotlin.test.assertEquals
 import org.json.JSONObject
 import org.junit.jupiter.api.Test
@@ -12,9 +11,9 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.http.MediaType
 import org.springframework.restdocs.mockmvc.MockMvcRestDocumentation.document
 import org.springframework.test.context.ActiveProfiles
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultHandlers
-import org.springframework.test.web.servlet.result.MockMvcResultMatchers.*
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
 @ActiveProfiles(profiles = ["test"])
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -24,7 +23,9 @@ class MetaControllerTests : ControllerTestBase() {
 
   @Test
   fun about() {
-    mvc.perform(get("/about").withPlatformAdminHeader().accept(MediaType.APPLICATION_JSON))
+    mvc.perform(
+            get("/about").withPlatformAdminHeader().accept(MediaType.APPLICATION_JSON),
+        )
         .andExpect(status().is2xxSuccessful)
         .andDo {
           val aboutVersion =
