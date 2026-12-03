@@ -10,14 +10,9 @@ import com.cosmotech.api.home.Constants.UNKNOWN_IDENTITY
 import com.cosmotech.api.home.ControllerTestBase
 import com.cosmotech.api.home.ControllerTestUtils.DatasetUtils.constructDatasetCreateRequest
 import com.cosmotech.api.home.ControllerTestUtils.DatasetUtils.constructDatasetPartCreateRequest
-import com.cosmotech.api.home.ControllerTestUtils.DatasetUtils.createDatasetAndReturnId
-import com.cosmotech.api.home.ControllerTestUtils.DatasetUtils.createDatasetPartAndReturnId
 import com.cosmotech.api.home.ControllerTestUtils.OrganizationUtils.constructOrganizationCreateRequest
-import com.cosmotech.api.home.ControllerTestUtils.OrganizationUtils.createOrganizationAndReturnId
 import com.cosmotech.api.home.ControllerTestUtils.SolutionUtils.constructSolutionCreateRequest
-import com.cosmotech.api.home.ControllerTestUtils.SolutionUtils.createSolutionAndReturnId
 import com.cosmotech.api.home.ControllerTestUtils.WorkspaceUtils.constructWorkspaceCreateRequest
-import com.cosmotech.api.home.ControllerTestUtils.WorkspaceUtils.createWorkspaceAndReturnId
 import com.cosmotech.api.home.dataset.DatasetConstants.CUSTOMERS_FILE_NAME
 import com.cosmotech.api.home.dataset.DatasetConstants.DATASET_DESCRIPTION
 import com.cosmotech.api.home.dataset.DatasetConstants.DATASET_NAME
@@ -31,7 +26,6 @@ import com.cosmotech.api.home.run.RunConstants.RequestContent.RUN_TEMPLATE_COMPU
 import com.cosmotech.api.home.run.RunConstants.RequestContent.RUN_TEMPLATE_NAME
 import com.cosmotech.api.home.run.RunConstants.RequestContent.TAGS
 import com.cosmotech.api.home.runner.RunnerConstants.RUNNER_RUN_TEMPLATE
-import com.cosmotech.api.home.withPlatformAdminHeader
 import com.cosmotech.common.rbac.ROLE_ADMIN
 import com.cosmotech.common.rbac.ROLE_EDITOR
 import com.cosmotech.common.rbac.ROLE_NONE

@@ -419,7 +419,7 @@ class RunnerService(
 
       val datasetSecurity =
           DatasetSecurity(
-              security.default,
+              security.default.takeUnless { it == ROLE_VALIDATOR } ?: ROLE_USER,
               security.accessControlList
                   .distinctBy { it.id }
                   .map { access ->

@@ -2,10 +2,6 @@
 // Licensed under the MIT license.
 package com.cosmotech.api.home
 
-import com.cosmotech.api.home.Constants.ORGANIZATION_USER_API_KEY_VALUE
-import com.cosmotech.api.home.Constants.ORGANIZATION_USER_EMAIL
-import com.cosmotech.api.home.Constants.PLATFORM_ADMIN_API_KEY_VALUE
-import com.cosmotech.api.home.Constants.PLATFORM_ADMIN_EMAIL
 import com.cosmotech.api.home.dataset.DatasetConstants.DATASET_DESCRIPTION
 import com.cosmotech.api.home.dataset.DatasetConstants.DATASET_NAME
 import com.cosmotech.api.home.dataset.DatasetConstants.DATASET_PART_DESCRIPTION
@@ -27,42 +23,14 @@ import com.cosmotech.organization.domain.OrganizationCreateRequest
 import com.cosmotech.organization.domain.OrganizationSecurity
 import com.cosmotech.runner.domain.*
 import com.cosmotech.solution.domain.*
-import com.cosmotech.workspace.domain.*
-import kotlin.collections.mutableListOf
-import org.apache.commons.io.IOUtils
-import org.json.JSONObject
-import org.springframework.http.MediaType
-import org.springframework.mock.web.MockMultipartFile
-import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf
-import org.springframework.test.web.servlet.MockMvc
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
-import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import com.cosmotech.workspace.domain.WorkspaceCreateRequest
+import com.cosmotech.workspace.domain.WorkspaceSecurity
+import com.cosmotech.workspace.domain.WorkspaceSolution
+import com.cosmotech.workspace.domain.WorkspaceUpdateRequest
 
 class ControllerTestUtils {
 
   object OrganizationUtils {
-    @JvmStatic
-    fun createOrganizationAndReturnId(
-        mvc: MockMvc,
-        organizationCreateRequest: OrganizationCreateRequest,
-    ): String =
-        JSONObject(
-                mvc.perform(
-                        post("/organizations")
-                            .withPlatformAdminHeader()
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(JSONObject(organizationCreateRequest).toString())
-                            .accept(MediaType.APPLICATION_JSON)
-                            .with(csrf()),
-                    )
-                    .andReturn()
-                    .response
-                    .contentAsString,
-            )
-            .getString("id")
 
     @JvmStatic
     fun constructOrganizationCreateRequest(
@@ -74,27 +42,6 @@ class ControllerTestUtils {
   }
 
   object SolutionUtils {
-
-    @JvmStatic
-    fun createSolutionAndReturnId(
-        mvc: MockMvc,
-        organizationId: String,
-        solutionCreateRequest: SolutionCreateRequest,
-    ): String =
-        JSONObject(
-                mvc.perform(
-                        post("/organizations/$organizationId/solutions")
-                            .withPlatformAdminHeader()
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(JSONObject(solutionCreateRequest).toString())
-                            .accept(MediaType.APPLICATION_JSON)
-                            .with(csrf()),
-                    )
-                    .andReturn()
-                    .response
-                    .contentAsString,
-            )
-            .getString("id")
 
     @JvmStatic
     fun constructSolutionCreateRequest(
@@ -152,28 +99,6 @@ class ControllerTestUtils {
   }
 
   object RunnerUtils {
-
-    @JvmStatic
-    fun createRunnerAndReturnId(
-        mvc: MockMvc,
-        organizationId: String,
-        workspaceId: String,
-        runnerCreateRequest: RunnerCreateRequest,
-    ): String =
-        JSONObject(
-                mvc.perform(
-                        post("/organizations/$organizationId/workspaces/$workspaceId/runners")
-                            .withPlatformAdminHeader()
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(JSONObject(runnerCreateRequest).toString())
-                            .accept(MediaType.APPLICATION_JSON)
-                            .with(csrf()),
-                    )
-                    .andReturn()
-                    .response
-                    .contentAsString,
-            )
-            .getString("id")
 
     @JvmStatic
     fun constructRunnerObject(
@@ -243,59 +168,6 @@ class ControllerTestUtils {
   object WorkspaceUtils {
 
     @JvmStatic
-    fun createWorkspaceAndReturnId(
-        mvc: MockMvc,
-        organizationId: String,
-        workspaceKey: String,
-        workspaceName: String,
-        solutionId: String,
-    ): String =
-        JSONObject(
-                mvc.perform(
-                        post("/organizations/$organizationId/workspaces")
-                            .withPlatformAdminHeader()
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(
-                                JSONObject(
-                                        constructWorkspaceCreateRequest(
-                                            key = workspaceKey,
-                                            name = workspaceName,
-                                            solutionId = solutionId,
-                                        ),
-                                    )
-                                    .toString(),
-                            )
-                            .accept(MediaType.APPLICATION_JSON)
-                            .with(csrf()),
-                    )
-                    .andReturn()
-                    .response
-                    .contentAsString,
-            )
-            .getString("id")
-
-    @JvmStatic
-    fun createWorkspaceAndReturnId(
-        mvc: MockMvc,
-        organizationId: String,
-        workspaceCreateRequest: WorkspaceCreateRequest,
-    ): String =
-        JSONObject(
-                mvc.perform(
-                        post("/organizations/$organizationId/workspaces")
-                            .withPlatformAdminHeader()
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(JSONObject(workspaceCreateRequest).toString())
-                            .accept(MediaType.APPLICATION_JSON)
-                            .with(csrf()),
-                    )
-                    .andReturn()
-                    .response
-                    .contentAsString,
-            )
-            .getString("id")
-
-    @JvmStatic
     fun constructWorkspaceCreateRequest(
         key: String = WORKSPACE_KEY,
         name: String = WORKSPACE_NAME,
@@ -355,123 +227,6 @@ class ControllerTestUtils {
 
   object DatasetUtils {
 
-    @JvmStatic
-    fun createDatasetAndReturnId(
-        mvc: MockMvc,
-        organizationId: String,
-        workspaceId: String,
-        datasetCreateRequest: DatasetCreateRequest,
-    ): String {
-
-      val fileToUpload =
-          this::class.java.getResourceAsStream("/dataset/$TEST_FILE_NAME")
-              ?: throw IllegalStateException(
-                  "$TEST_FILE_NAME file used for endpoints test documentation cannot be null",
-              )
-
-      val datasetCreateRequestFile =
-          MockMultipartFile(
-              "datasetCreateRequest",
-              null,
-              MediaType.APPLICATION_JSON_VALUE,
-              JSONObject(datasetCreateRequest).toString().byteInputStream(),
-          )
-      val files =
-          MockMultipartFile(
-              "files",
-              TEST_FILE_NAME,
-              MediaType.MULTIPART_FORM_DATA_VALUE,
-              IOUtils.toByteArray(fileToUpload),
-          )
-      return JSONObject(
-              mvc.perform(
-                      multipart("/organizations/$organizationId/workspaces/$workspaceId/datasets")
-                          .file(datasetCreateRequestFile)
-                          .file(files)
-                          .withPlatformAdminHeader()
-                          .accept(MediaType.APPLICATION_JSON)
-                          .with(csrf()),
-                  )
-                  .andReturn()
-                  .response
-                  .contentAsString,
-          )
-          .getString("id")
-    }
-
-    @JvmStatic
-    fun getDatasetPartsId(
-        mvc: MockMvc,
-        organizationId: String,
-        workspaceId: String,
-        datasetId: String,
-    ): Array<String> {
-      val parts =
-          JSONObject(
-                  mvc.perform(
-                          get(
-                                  "/organizations/$organizationId/workspaces/$workspaceId/datasets/$datasetId",
-                              )
-                              .withPlatformAdminHeader()
-                              .accept(MediaType.APPLICATION_JSON)
-                              .with(csrf()),
-                      )
-                      .andReturn()
-                      .response
-                      .contentAsString,
-              )
-              .getJSONArray("parts")
-
-      return Array(parts.length()) { i -> parts.getJSONObject(i).getString("id") }
-    }
-
-    @JvmStatic
-    fun createDatasetPartAndReturnId(
-        mvc: MockMvc,
-        organizationId: String,
-        workspaceId: String,
-        datasetId: String,
-        datasetPartCreateRequest: DatasetPartCreateRequest,
-    ): String {
-
-      val fileToUpload =
-          this::class.java.getResourceAsStream("/dataset/$TEST_FILE_NAME")
-              ?: throw IllegalStateException(
-                  "$TEST_FILE_NAME file used for endpoints test documentation cannot be null",
-              )
-
-      val datasetPartCreateRequestFile =
-          MockMultipartFile(
-              "datasetPartCreateRequest",
-              null,
-              MediaType.APPLICATION_JSON_VALUE,
-              JSONObject(datasetPartCreateRequest).toString().byteInputStream(),
-          )
-      val file =
-          MockMultipartFile(
-              "file",
-              TEST_FILE_NAME,
-              MediaType.MULTIPART_FORM_DATA_VALUE,
-              IOUtils.toByteArray(fileToUpload),
-          )
-      return JSONObject(
-              mvc.perform(
-                      multipart(
-                              "/organizations/$organizationId/workspaces/$workspaceId/datasets/$datasetId/parts",
-                          )
-                          .file(datasetPartCreateRequestFile)
-                          .file(file)
-                          .withPlatformAdminHeader()
-                          .accept(MediaType.APPLICATION_JSON)
-                          .with(csrf()),
-                  )
-                  .andReturn()
-                  .response
-                  .contentAsString,
-          )
-          .getString("id")
-    }
-
     fun constructDatasetCreateRequest(
         name: String = DATASET_NAME,
         datasetPartName: String = DATASET_PART_NAME,
@@ -514,13 +269,3 @@ class ControllerTestUtils {
     }
   }
 }
-
-fun MockHttpServletRequestBuilder.withPlatformAdminHeader(): MockHttpServletRequestBuilder =
-    this.header(PLATFORM_ADMIN_EMAIL, PLATFORM_ADMIN_API_KEY_VALUE)
-
-fun MockHttpServletRequestBuilder.withOrganizationUserHeader(): MockHttpServletRequestBuilder =
-    this.header(ORGANIZATION_USER_EMAIL, ORGANIZATION_USER_API_KEY_VALUE)
-
-fun MockMultipartHttpServletRequestBuilder.withPlatformAdminHeader():
-    MockMultipartHttpServletRequestBuilder =
-    this.header(PLATFORM_ADMIN_EMAIL, PLATFORM_ADMIN_API_KEY_VALUE)

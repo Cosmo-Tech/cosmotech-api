@@ -4,7 +4,6 @@ package com.cosmotech.organization.service
 
 import com.cosmotech.common.CsmPhoenixService
 import com.cosmotech.common.events.OrganizationUnregistered
-import com.cosmotech.common.exceptions.CsmAccessForbiddenException
 import com.cosmotech.common.exceptions.CsmResourceNotFoundException
 import com.cosmotech.common.id.generateId
 import com.cosmotech.common.rbac.CsmAdmin
@@ -103,9 +102,6 @@ class OrganizationServiceImpl(
   override fun createOrganization(
       organizationCreateRequest: OrganizationCreateRequest,
   ): Organization {
-    if (!csmAdmin.verifyCurrentRolesAdmin()) {
-      throw CsmAccessForbiddenException("User has no sufficient rights to create an organization")
-    }
     logger.trace("Registering organization: {}", organizationCreateRequest)
     require(organizationCreateRequest.name.isNotBlank()) {
       "Organization name must not be null or blank"

@@ -5,7 +5,6 @@ package com.cosmotech.common.security.keycloak
 import com.cosmotech.common.config.CsmPlatformProperties
 import com.cosmotech.common.security.AbstractSecurityConfiguration
 import com.cosmotech.common.security.ROLE_ORGANIZATION_USER
-import com.cosmotech.common.security.ROLE_ORGANIZATION_VIEWER
 import com.cosmotech.common.security.ROLE_PLATFORM_ADMIN
 import java.util.Collections
 import java.util.Objects
@@ -59,8 +58,6 @@ internal open class KeycloakSecurityConfiguration(
       csmPlatformProperties.identityProvider.adminGroup ?: ROLE_PLATFORM_ADMIN
   private val organizationUserGroup =
       csmPlatformProperties.identityProvider.userGroup ?: ROLE_ORGANIZATION_USER
-  private val organizationViewerGroup =
-      csmPlatformProperties.identityProvider.viewerGroup ?: ROLE_ORGANIZATION_VIEWER
 
   @Value("\${csm.platform.identityProvider.tls.enabled}") private var tlsEnabled: Boolean = false
 
@@ -80,7 +77,6 @@ internal open class KeycloakSecurityConfiguration(
             http,
             organizationAdminGroup,
             organizationUserGroup,
-            organizationViewerGroup,
             csmPlatformProperties,
         )
         .oauth2ResourceServer { oauth2 ->

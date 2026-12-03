@@ -6,7 +6,6 @@ import com.cosmotech.common.config.CsmPlatformProperties
 import com.cosmotech.common.exceptions.CsmAccessForbiddenException
 import com.cosmotech.common.rbac.ROLE_NONE
 import com.cosmotech.common.security.ROLE_ORGANIZATION_USER
-import com.cosmotech.common.security.ROLE_ORGANIZATION_VIEWER
 import com.cosmotech.common.security.ROLE_PLATFORM_ADMIN
 import com.cosmotech.common.tests.CsmTestBase
 import com.cosmotech.common.utils.getCurrentAccountIdentifier
@@ -54,7 +53,6 @@ class IAMInfoServiceRBACTest : CsmTestBase() {
       mapOf(
               ROLE_PLATFORM_ADMIN to false,
               ROLE_ORGANIZATION_USER to true,
-              ROLE_ORGANIZATION_VIEWER to true,
               ROLE_NONE to true,
           )
           .map { (role, shouldThrow) ->
@@ -81,7 +79,6 @@ class IAMInfoServiceRBACTest : CsmTestBase() {
       mapOf(
               ROLE_PLATFORM_ADMIN to false,
               ROLE_ORGANIZATION_USER to false,
-              ROLE_ORGANIZATION_VIEWER to false,
               ROLE_NONE to false,
           )
           .map { (role, shouldThrow) ->

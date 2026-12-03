@@ -5,13 +5,9 @@ package com.cosmotech.api.home.run
 import com.cosmotech.api.home.Constants.PLATFORM_ADMIN_EMAIL
 import com.cosmotech.api.home.ControllerTestBase
 import com.cosmotech.api.home.ControllerTestUtils.OrganizationUtils.constructOrganizationCreateRequest
-import com.cosmotech.api.home.ControllerTestUtils.OrganizationUtils.createOrganizationAndReturnId
 import com.cosmotech.api.home.ControllerTestUtils.RunnerUtils.constructRunnerObject
-import com.cosmotech.api.home.ControllerTestUtils.RunnerUtils.createRunnerAndReturnId
 import com.cosmotech.api.home.ControllerTestUtils.SolutionUtils.constructSolutionCreateRequest
-import com.cosmotech.api.home.ControllerTestUtils.SolutionUtils.createSolutionAndReturnId
 import com.cosmotech.api.home.ControllerTestUtils.WorkspaceUtils.constructWorkspaceCreateRequest
-import com.cosmotech.api.home.ControllerTestUtils.WorkspaceUtils.createWorkspaceAndReturnId
 import com.cosmotech.api.home.run.RunConstants.RequestContent.CONTAINER_DEPENDENCIES
 import com.cosmotech.api.home.run.RunConstants.RequestContent.CONTAINER_ENTRYPOINT
 import com.cosmotech.api.home.run.RunConstants.RequestContent.CONTAINER_ENV_VARS
@@ -46,15 +42,14 @@ import com.cosmotech.api.home.run.RunConstants.RequestContent.WORKFLOW_PHASE
 import com.cosmotech.api.home.run.RunConstants.RequestContent.WORKFLOW_PROGRESS
 import com.cosmotech.api.home.run.RunConstants.RequestContent.WORKSPACE_KEY
 import com.cosmotech.api.home.runner.RunnerConstants.RUNNER_RUN_TEMPLATE
-import com.cosmotech.api.home.withPlatformAdminHeader
 import com.cosmotech.common.events.CsmEventPublisher
 import com.cosmotech.common.events.UpdateRunnerStatus
 import com.cosmotech.run.RunApiServiceInterface
 import com.cosmotech.run.RunContainerFactory
 import com.cosmotech.run.domain.*
 import com.cosmotech.run.workflow.WorkflowService
-import com.cosmotech.runner.domain.*
 import com.cosmotech.runner.domain.ResourceSizeInfo
+import com.cosmotech.runner.domain.RunnerResourceSizing
 import com.cosmotech.solution.domain.RunTemplateCreateRequest
 import com.cosmotech.solution.domain.RunTemplateResourceSizing
 import com.ninjasquad.springmockk.MockkBean
@@ -77,9 +72,7 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.util.ReflectionTestUtils
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*
 import org.springframework.test.web.servlet.result.MockMvcResultHandlers
-import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
-import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
-import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.*
 
 @ActiveProfiles(profiles = ["test"])
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
