@@ -63,11 +63,6 @@ management:
   server:
     port: 8081
 
-server:
-  jetty:
-    accesslog:
-      enabled: true
-
 csm:
   platform:
     namespace: "phoenix"
