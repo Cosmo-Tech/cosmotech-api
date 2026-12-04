@@ -2,11 +2,13 @@
 // Licensed under the MIT license.
 package com.cosmotech.common.config
 
+import com.cosmotech.common.tomcat.ProblemJsonErrorReportValve
 import com.cosmotech.common.utils.jsonObjectMapper
 import com.cosmotech.common.utils.yamlObjectMapper
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import org.apache.catalina.core.StandardHost
 import org.apache.commons.lang3.concurrent.BasicThreadFactory
 import org.springframework.boot.EnvironmentPostProcessor
 import org.springframework.boot.SpringApplication
@@ -14,6 +16,8 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan
 import org.springframework.boot.http.converter.autoconfigure.ClientHttpMessageConvertersCustomizer
 import org.springframework.boot.http.converter.autoconfigure.ServerHttpMessageConvertersCustomizer
 import org.springframework.boot.logging.DeferredLog
+import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory
+import org.springframework.boot.web.server.WebServerFactoryCustomizer
 import org.springframework.context.annotation.AdviceMode
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -87,6 +91,19 @@ open class CsmApiConfiguration {
             .addCustomConverter(resourceHttpMessageConverter())
             .withYamlConverter(yamlHttpMessageConverter())
             .withJsonConverter(jsonHttpMessageConverter())
+      }
+
+  @Bean
+  open fun tomcatProblemJsonValveCustomizer():
+      WebServerFactoryCustomizer<TomcatServletWebServerFactory> =
+      WebServerFactoryCustomizer { factory ->
+        factory.addContextCustomizers(
+            { context ->
+              (context.parent as? StandardHost)?.setErrorReportValveClass(
+                  ProblemJsonErrorReportValve::class.java.name,
+              )
+            },
+        )
       }
 }
 
