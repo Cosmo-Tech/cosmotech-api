@@ -164,8 +164,19 @@ class RunServiceImpl(
       runnerId: String,
       runId: String,
   ) {
-    val run = this.getRun(organizationId, workspaceId, runnerId, runId)
-    run.hasPermission(PERMISSION_DELETE)
+    val runner = runnerApiService.getRunner(organizationId, workspaceId, runnerId)
+    csmRbac.verify(runner.getRbac(), PERMISSION_DELETE, getRunnerRolesDefinition())
+    val run =
+        runRepository
+            .findBy(organizationId, workspaceId, runnerId, runId)
+            .orElseThrow {
+              throw CsmResourceNotFoundException(
+                  "Run '$runId' not found in Organization '$organizationId', " +
+                      "Workspace '$workspaceId' and Runner '$runnerId'",
+              )
+            }
+            .withStateInformation()
+            .withoutSensitiveData()
     deleteRun(run)
   }
 
