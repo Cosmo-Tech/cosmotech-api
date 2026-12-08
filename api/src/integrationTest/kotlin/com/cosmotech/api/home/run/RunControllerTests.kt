@@ -2,6 +2,7 @@
 // Licensed under the MIT license.
 package com.cosmotech.api.home.run
 
+import com.cosmotech.api.home.Constants.ORGANIZATION_USER_EMAIL
 import com.cosmotech.api.home.Constants.PLATFORM_ADMIN_EMAIL
 import com.cosmotech.api.home.ControllerTestBase
 import com.cosmotech.api.home.ControllerTestUtils.OrganizationUtils.constructOrganizationCreateRequest
@@ -44,12 +45,17 @@ import com.cosmotech.api.home.run.RunConstants.RequestContent.WORKSPACE_KEY
 import com.cosmotech.api.home.runner.RunnerConstants.RUNNER_RUN_TEMPLATE
 import com.cosmotech.common.events.CsmEventPublisher
 import com.cosmotech.common.events.UpdateRunnerStatus
+import com.cosmotech.common.rbac.ROLE_ADMIN
+import com.cosmotech.common.rbac.ROLE_NONE
+import com.cosmotech.common.rbac.ROLE_VIEWER
 import com.cosmotech.run.RunApiServiceInterface
 import com.cosmotech.run.RunContainerFactory
 import com.cosmotech.run.domain.*
 import com.cosmotech.run.workflow.WorkflowService
 import com.cosmotech.runner.domain.ResourceSizeInfo
+import com.cosmotech.runner.domain.RunnerAccessControl
 import com.cosmotech.runner.domain.RunnerResourceSizing
+import com.cosmotech.runner.domain.RunnerSecurity
 import com.cosmotech.solution.domain.RunTemplateCreateRequest
 import com.cosmotech.solution.domain.RunTemplateResourceSizing
 import com.ninjasquad.springmockk.MockkBean
@@ -141,6 +147,18 @@ class RunControllerTests : ControllerTestBase() {
             constructRunnerObject(
                 solutionId = solutionId,
                 runTemplateId = RUNNER_RUN_TEMPLATE,
+                security =
+                    RunnerSecurity(
+                        default = ROLE_NONE,
+                        accessControlList =
+                            mutableListOf(
+                                RunnerAccessControl(
+                                    id = ORGANIZATION_USER_EMAIL,
+                                    role = ROLE_VIEWER,
+                                ),
+                                RunnerAccessControl(id = PLATFORM_ADMIN_EMAIL, role = ROLE_ADMIN),
+                            ),
+                    ),
                 runSizing =
                     RunnerResourceSizing(
                         requests =
@@ -378,12 +396,6 @@ class RunControllerTests : ControllerTestBase() {
         {
           firstArg<UpdateRunnerStatus>().response = "Successful"
         } andThenAnswer
-        {
-          firstArg<UpdateRunnerStatus>().response = "Successful"
-        } andThenAnswer
-        {
-          firstArg<UpdateRunnerStatus>().response = "Successful"
-        } andThenAnswer
         {}
 
     mvc.perform(
@@ -402,6 +414,34 @@ class RunControllerTests : ControllerTestBase() {
                 "organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/runs/{run_id}/DELETE",
             ),
         )
+  }
+
+  @Test
+  fun delete_run_with_no_delete_permission() {
+
+    every { workflowService.stopWorkflow(any()) } returns mockk<RunStatus>(relaxed = true)
+
+    every { eventPublisher.publishEvent(any()) } answers
+        {
+          firstArg<UpdateRunnerStatus>().response = "Successful"
+        } andThenAnswer
+        {
+          firstArg<UpdateRunnerStatus>().response = "Successful"
+        } andThenAnswer
+        {}
+
+    mvc.perform(
+            delete(
+                    "/organizations/$organizationId/workspaces/$workspaceId/runners/$runnerId/runs/$runId",
+                )
+                .withOrganizationUserHeader()
+                .contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.APPLICATION_JSON)
+                .with(csrf()),
+        )
+        .andExpect(status().is4xxClientError)
+        .andExpect(status().isForbidden)
+        .andDo(MockMvcResultHandlers.print())
   }
 
   @Test
