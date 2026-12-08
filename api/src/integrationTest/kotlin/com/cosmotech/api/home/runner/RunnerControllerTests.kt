@@ -664,6 +664,49 @@ class RunnerControllerTests : ControllerTestBase() {
   }
 
   @Test
+  fun delete_runner_with_no_delete_permission() {
+    val expectedRunId = "run-genid12345"
+    every { eventPublisher.publishEvent(any<RunStart>()) } answers
+        {
+          firstArg<RunStart>().response = expectedRunId
+        }
+
+    val runnerId =
+        createRunnerAndReturnId(
+            mvc,
+            organizationId,
+            workspaceId,
+            constructRunnerObject(
+                solutionId = solutionId,
+                runTemplateId = RUNNER_RUN_TEMPLATE,
+                security =
+                    RunnerSecurity(
+                        default = ROLE_NONE,
+                        accessControlList =
+                            mutableListOf(
+                                RunnerAccessControl(
+                                    id = ORGANIZATION_USER_EMAIL,
+                                    role = ROLE_VIEWER,
+                                ),
+                                RunnerAccessControl(id = PLATFORM_ADMIN_EMAIL, role = ROLE_ADMIN),
+                            ),
+                    ),
+            ),
+        )
+
+    mvc.perform(
+            delete("/organizations/$organizationId/workspaces/$workspaceId/runners/$runnerId")
+                .withOrganizationUserHeader()
+                .contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.APPLICATION_JSON)
+                .with(csrf()),
+        )
+        .andExpect(status().is4xxClientError)
+        .andExpect(status().isForbidden)
+        .andDo(MockMvcResultHandlers.print())
+  }
+
+  @Test
   fun get_runner_security() {
 
     val runnerId =
