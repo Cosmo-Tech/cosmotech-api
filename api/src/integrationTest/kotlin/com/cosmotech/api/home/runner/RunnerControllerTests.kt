@@ -23,6 +23,7 @@ import com.cosmotech.api.home.runner.RunnerConstants.RUNNER_RUN_TEMPLATE
 import com.cosmotech.common.events.CsmEventPublisher
 import com.cosmotech.common.events.RunStart
 import com.cosmotech.common.events.UpdateRunnerStatus
+import com.cosmotech.common.config.CsmPlatformProperties
 import com.cosmotech.common.rbac.ROLE_ADMIN
 import com.cosmotech.common.rbac.ROLE_EDITOR
 import com.cosmotech.common.rbac.ROLE_NONE
@@ -52,12 +53,22 @@ import org.springframework.restdocs.mockmvc.MockMvcRestDocumentation.document
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultHandlers
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import software.amazon.awssdk.core.sync.RequestBody
+import software.amazon.awssdk.services.s3.S3Client
+import software.amazon.awssdk.services.s3.model.CreateBucketRequest
+import software.amazon.awssdk.services.s3.model.DeleteBucketRequest
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Request
+import software.amazon.awssdk.services.s3.model.PutObjectRequest
+import java.io.ByteArrayInputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
+import java.util.zip.ZipInputStream
 
 @ActiveProfiles(profiles = ["test"])
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -74,6 +85,10 @@ class RunnerControllerTests : ControllerTestBase() {
   @Autowired
   @Qualifier("csm-runner-results-archive-executor")
   private lateinit var runnerResultsArchiveExecutor: Executor
+
+  @Autowired private lateinit var s3Client: S3Client
+
+  @Autowired private lateinit var csmPlatformProperties: CsmPlatformProperties
 
   private val solutionParameterId1 = "param1"
   private val solutionParameterDefaultValue1 = "this_is_a_default_value"
@@ -1184,5 +1199,141 @@ class RunnerControllerTests : ControllerTestBase() {
     } finally {
       releaseLatch.countDown()
     }
+  }
+
+  @Test
+  fun download_runner_results_archive_returns_non_empty_archive_with_expected_content() {
+    val runnerId =
+        createRunnerAndReturnId(
+            mvc,
+            organizationId,
+            workspaceId,
+            constructRunnerObject(solutionId = solutionId, runTemplateId = RUNNER_RUN_TEMPLATE),
+        )
+
+    val outputsBucketName = csmPlatformProperties.s3.outputsBucketName
+    val firstKey = "$runnerId/result-1.txt"
+    val secondKey = "$runnerId/subfolder/result-2.json"
+
+    s3Client.putObject(
+        PutObjectRequest.builder().bucket(outputsBucketName).key(firstKey).build(),
+        RequestBody.fromString("first-result"),
+    )
+    s3Client.putObject(
+        PutObjectRequest.builder().bucket(outputsBucketName).key(secondKey).build(),
+        RequestBody.fromString("{\"status\":\"ok\"}"),
+    )
+
+    try {
+      val response =
+          mvc.perform(
+                  get(
+                          "/organizations/$organizationId/workspaces/$workspaceId/runners/$runnerId/results/download",
+                      )
+                      .withPlatformAdminHeader(),
+              )
+              .andExpect(status().isOk)
+              .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_OCTET_STREAM))
+              .andReturn()
+              .response
+
+      val archiveEntries = unzipEntries(response.contentAsByteArray)
+      require(archiveEntries.isNotEmpty()) { "Expected a non-empty archive" }
+
+      require(archiveEntries["result-1.txt"] == "first-result") {
+        "Unexpected content for result-1.txt"
+      }
+      require(archiveEntries["subfolder/result-2.json"] == "{\"status\":\"ok\"}") {
+        "Unexpected content for subfolder/result-2.json"
+      }
+    } finally {
+      deleteObjectIfExists(outputsBucketName, firstKey)
+      deleteObjectIfExists(outputsBucketName, secondKey)
+    }
+  }
+
+  @Test
+  fun download_runner_results_archive_returns_empty_archive_when_runner_has_no_results() {
+    val runnerId =
+        createRunnerAndReturnId(
+            mvc,
+            organizationId,
+            workspaceId,
+            constructRunnerObject(solutionId = solutionId, runTemplateId = RUNNER_RUN_TEMPLATE),
+        )
+
+    val response =
+        mvc.perform(
+                get(
+                        "/organizations/$organizationId/workspaces/$workspaceId/runners/$runnerId/results/download",
+                    )
+                    .withPlatformAdminHeader(),
+            )
+            .andExpect(status().isOk)
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_OCTET_STREAM))
+            .andReturn()
+            .response
+
+    val archiveEntries = unzipEntries(response.contentAsByteArray)
+    require(archiveEntries.isEmpty()) { "Expected an empty archive when runner has no result" }
+  }
+
+  @Test
+  fun download_runner_results_archive_returns_service_unavailable_when_outputs_bucket_is_missing() {
+    val runnerId =
+        createRunnerAndReturnId(
+            mvc,
+            organizationId,
+            workspaceId,
+            constructRunnerObject(solutionId = solutionId, runTemplateId = RUNNER_RUN_TEMPLATE),
+        )
+
+    val outputsBucketName = csmPlatformProperties.s3.outputsBucketName
+    deleteAllObjects(outputsBucketName)
+    s3Client.deleteBucket(DeleteBucketRequest.builder().bucket(outputsBucketName).build())
+
+    try {
+      mvc.perform(
+              get(
+                      "/organizations/$organizationId/workspaces/$workspaceId/runners/$runnerId/results/download",
+                  )
+                  .withPlatformAdminHeader(),
+          )
+          .andExpect(status().isServiceUnavailable)
+          .andExpect(jsonPath("$.detail").value("Unable to stream runner results archive."))
+    } finally {
+      s3Client.createBucket(CreateBucketRequest.builder().bucket(outputsBucketName).build())
+    }
+  }
+
+  private fun unzipEntries(archiveContent: ByteArray): Map<String, String> {
+    val entries = mutableMapOf<String, String>()
+    ZipInputStream(ByteArrayInputStream(archiveContent)).use { zipInputStream ->
+      var entry = zipInputStream.nextEntry
+      while (entry != null) {
+        if (!entry.isDirectory) {
+          entries[entry.name] = zipInputStream.readBytes().toString(Charsets.UTF_8)
+        }
+        zipInputStream.closeEntry()
+        entry = zipInputStream.nextEntry
+      }
+    }
+    return entries
+  }
+
+  private fun deleteAllObjects(bucketName: String) {
+    val request = ListObjectsV2Request.builder().bucket(bucketName).build()
+    s3Client.listObjectsV2Paginator(request).stream().forEach { page ->
+      page.contents().forEach { s3Object -> deleteObjectIfExists(bucketName, s3Object.key()) }
+    }
+  }
+
+  private fun deleteObjectIfExists(bucketName: String, key: String) {
+    runCatching {
+          s3Client.deleteObject(
+              DeleteObjectRequest.builder().bucket(bucketName).key(key).build(),
+          )
+        }
+        .onFailure { logger.debug("Unable to delete object {}/{} during test cleanup", bucketName, key) }
   }
 }
