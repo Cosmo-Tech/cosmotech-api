@@ -326,69 +326,22 @@ internal class RunnerApiServiceImpl(
 
     val inputStream = PipedInputStream(ZIP_STREAM_BUFFER_SIZE)
     val outputStream = PipedOutputStream(inputStream)
+    submitArchiveStreamingTask(organizationId, workspaceId, runnerId, zipPrefix, inputStream, outputStream)
 
+    return InputStreamResource(inputStream)
+  }
+
+  private fun submitArchiveStreamingTask(
+      organizationId: String,
+      workspaceId: String,
+      runnerId: String,
+      zipPrefix: String,
+      inputStream: PipedInputStream,
+      outputStream: PipedOutputStream,
+  ) {
     try {
       runnerResultsArchiveExecutor.execute {
-        var currentKey = "<none>"
-        try {
-          ZipOutputStream(outputStream).use { zipOutputStream ->
-            val listObjectsRequest =
-                ListObjectsV2Request.builder()
-                    .bucket(csmPlatformProperties.s3.outputsBucketName)
-                    .prefix(zipPrefix)
-                    .build()
-
-            s3Client.listObjectsV2Paginator(listObjectsRequest).stream().forEach { page ->
-              page.contents().forEach { s3Object ->
-                val entryName = toArchiveEntryName(zipPrefix, s3Object.key()) ?: return@forEach
-                currentKey = s3Object.key()
-                val getObjectRequest =
-                    GetObjectRequest.builder()
-                        .bucket(csmPlatformProperties.s3.outputsBucketName)
-                        .key(s3Object.key())
-                        .build()
-
-                s3Client.getObject(getObjectRequest).use { objectStream ->
-                  zipOutputStream.putNextEntry(ZipEntry(entryName))
-                  objectStream.copyTo(zipOutputStream, ZIP_STREAM_BUFFER_SIZE)
-                  zipOutputStream.closeEntry()
-                }
-              }
-            }
-          }
-        } catch (e: AwsServiceException) {
-          logger.error(
-              "{} (organizationId={}, workspaceId={}, runnerId={}, key={})",
-              S3_STREAMING_OUTPUT_ARCHIVE_ERROR_MESSAGE,
-              organizationId,
-              workspaceId,
-              runnerId,
-              currentKey,
-              e,
-          )
-        } catch (e: SdkClientException) {
-          logger.error(
-              "{} (organizationId={}, workspaceId={}, runnerId={}, key={})",
-              S3_STREAMING_OUTPUT_ARCHIVE_ERROR_MESSAGE,
-              organizationId,
-              workspaceId,
-              runnerId,
-              currentKey,
-              e,
-          )
-        } catch (e: Exception) {
-          logger.error(
-              "{} (organizationId={}, workspaceId={}, runnerId={}, key={})",
-              S3_STREAMING_OUTPUT_ARCHIVE_ERROR_MESSAGE,
-              organizationId,
-              workspaceId,
-              runnerId,
-              currentKey,
-              e,
-          )
-        } finally {
-          outputStream.close()
-        }
+        streamRunnerResultsArchive(organizationId, workspaceId, runnerId, zipPrefix, outputStream)
       }
     } catch (e: TaskRejectedException) {
       logger.error(
@@ -403,8 +356,74 @@ internal class RunnerApiServiceImpl(
       inputStream.close()
       throw CsmServiceUnavailableException("Too many archive downloads in progress.", e)
     }
+  }
 
-    return InputStreamResource(inputStream)
+  private fun streamRunnerResultsArchive(
+      organizationId: String,
+      workspaceId: String,
+      runnerId: String,
+      zipPrefix: String,
+      outputStream: PipedOutputStream,
+  ) {
+    var currentKey = "<none>"
+    try {
+      ZipOutputStream(outputStream).use { zipOutputStream ->
+        val listObjectsRequest =
+            ListObjectsV2Request.builder()
+                .bucket(csmPlatformProperties.s3.outputsBucketName)
+                .prefix(zipPrefix)
+                .build()
+
+        s3Client.listObjectsV2Paginator(listObjectsRequest).stream().forEach { page ->
+          page.contents().forEach { s3Object ->
+            val entryName = toArchiveEntryName(zipPrefix, s3Object.key()) ?: return@forEach
+            currentKey = s3Object.key()
+            writeObjectToZip(zipOutputStream, entryName, s3Object.key())
+          }
+        }
+      }
+    } catch (e: AwsServiceException) {
+      logArchiveStreamingFailure(organizationId, workspaceId, runnerId, currentKey, e)
+    } catch (e: SdkClientException) {
+      logArchiveStreamingFailure(organizationId, workspaceId, runnerId, currentKey, e)
+    } catch (e: Exception) {
+      logArchiveStreamingFailure(organizationId, workspaceId, runnerId, currentKey, e)
+    } finally {
+      outputStream.close()
+    }
+  }
+
+  private fun writeObjectToZip(
+      zipOutputStream: ZipOutputStream,
+      entryName: String,
+      key: String,
+  ) {
+    val getObjectRequest =
+        GetObjectRequest.builder().bucket(csmPlatformProperties.s3.outputsBucketName).key(key).build()
+
+    s3Client.getObject(getObjectRequest).use { objectStream ->
+      zipOutputStream.putNextEntry(ZipEntry(entryName))
+      objectStream.copyTo(zipOutputStream, ZIP_STREAM_BUFFER_SIZE)
+      zipOutputStream.closeEntry()
+    }
+  }
+
+  private fun logArchiveStreamingFailure(
+      organizationId: String,
+      workspaceId: String,
+      runnerId: String,
+      currentKey: String,
+      exception: Exception,
+  ) {
+    logger.error(
+        "{} (organizationId={}, workspaceId={}, runnerId={}, key={})",
+        S3_STREAMING_OUTPUT_ARCHIVE_ERROR_MESSAGE,
+        organizationId,
+        workspaceId,
+        runnerId,
+        currentKey,
+        exception,
+    )
   }
 
   private fun toArchiveEntryName(prefix: String, key: String): String? {
