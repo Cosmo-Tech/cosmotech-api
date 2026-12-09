@@ -8,11 +8,14 @@ All URIs are relative to *http://localhost:8080*
 | [**createRunnerAccessControl**](RunnerApi.md#createRunnerAccessControl) | **POST** /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/security/access | Add a control access to the Runner |
 | [**deleteRunner**](RunnerApi.md#deleteRunner) | **DELETE** /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id} | Delete a runner |
 | [**deleteRunnerAccessControl**](RunnerApi.md#deleteRunnerAccessControl) | **DELETE** /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/security/access/{identity_id} | Remove the specified access from the given Runner |
+| [**downloadRunnerResultFile**](RunnerApi.md#downloadRunnerResultFile) | **GET** /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/results/{filename} | Download a runner result file |
+| [**downloadRunnerResultsArchive**](RunnerApi.md#downloadRunnerResultsArchive) | **GET** /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/results/download | Download runner results archive |
 | [**getRunner**](RunnerApi.md#getRunner) | **GET** /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id} | Get the details of a runner |
 | [**getRunnerAccessControl**](RunnerApi.md#getRunnerAccessControl) | **GET** /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/security/access/{identity_id} | Get a control access for the Runner |
 | [**getRunnerMembers**](RunnerApi.md#getRunnerMembers) | **GET** /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/members | Get the members of a Runner |
 | [**getRunnerSecurity**](RunnerApi.md#getRunnerSecurity) | **GET** /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/security | Get the Runner security information |
 | [**listRunnerPermissions**](RunnerApi.md#listRunnerPermissions) | **GET** /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/permissions/{role} | Get the Runner permission by given role |
+| [**listRunnerResults**](RunnerApi.md#listRunnerResults) | **GET** /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/results | List runner result files metadata |
 | [**listRunnerSecurityUsers**](RunnerApi.md#listRunnerSecurityUsers) | **GET** /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/security/users | Get the Runner security users list |
 | [**listRunners**](RunnerApi.md#listRunners) | **GET** /organizations/{organization_id}/workspaces/{workspace_id}/runners | List all Runners |
 | [**startRun**](RunnerApi.md#startRun) | **POST** /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/start | Start a run with runner parameters |
@@ -137,6 +140,65 @@ null (empty response body)
 
 - **Content-Type**: Not defined
 - **Accept**: Not defined
+
+<a name="downloadRunnerResultFile"></a>
+# **downloadRunnerResultFile**
+> File downloadRunnerResultFile(organization\_id, workspace\_id, runner\_id, filename)
+
+Download a runner result file
+
+    Download a specific runner result file by filename.
+
+### Parameters
+
+|Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **organization\_id** | **String**| the Organization identifier | [default to null] |
+| **workspace\_id** | **String**| the Workspace identifier | [default to null] |
+| **runner\_id** | **String**| the Runner identifier | [default to null] |
+| **filename** | **String**| the result filename | [default to null] |
+
+### Return type
+
+**File**
+
+### Authorization
+
+[oAuth2AuthCode](../README.md#oAuth2AuthCode)
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/octet-stream
+
+<a name="downloadRunnerResultsArchive"></a>
+# **downloadRunnerResultsArchive**
+> File downloadRunnerResultsArchive(organization\_id, workspace\_id, runner\_id)
+
+Download runner results archive
+
+    Download all runner result files as a ZIP archive.
+
+### Parameters
+
+|Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **organization\_id** | **String**| the Organization identifier | [default to null] |
+| **workspace\_id** | **String**| the Workspace identifier | [default to null] |
+| **runner\_id** | **String**| the Runner identifier | [default to null] |
+
+### Return type
+
+**File**
+
+### Authorization
+
+[oAuth2AuthCode](../README.md#oAuth2AuthCode)
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/octet-stream
 
 <a name="getRunner"></a>
 # **getRunner**
@@ -269,6 +331,35 @@ Get the Runner permission by given role
 ### Return type
 
 **List**
+
+### Authorization
+
+[oAuth2AuthCode](../README.md#oAuth2AuthCode)
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json, application/yaml
+
+<a name="listRunnerResults"></a>
+# **listRunnerResults**
+> List listRunnerResults(organization\_id, workspace\_id, runner\_id)
+
+List runner result files metadata
+
+    Retrieve the list of available result files for a runner.
+
+### Parameters
+
+|Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **organization\_id** | **String**| the Organization identifier | [default to null] |
+| **workspace\_id** | **String**| the Workspace identifier | [default to null] |
+| **runner\_id** | **String**| the Runner identifier | [default to null] |
+
+### Return type
+
+[**List**](../Models/RunnerResultMetadata.md)
 
 ### Authorization
 

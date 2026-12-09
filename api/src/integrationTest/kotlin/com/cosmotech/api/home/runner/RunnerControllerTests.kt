@@ -45,6 +45,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.http.MediaType
 import org.springframework.restdocs.mockmvc.MockMvcRestDocumentation.document
@@ -54,6 +55,9 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*
 import org.springframework.test.web.servlet.result.MockMvcResultHandlers
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
+import java.util.concurrent.TimeUnit
 
 @ActiveProfiles(profiles = ["test"])
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -66,6 +70,10 @@ class RunnerControllerTests : ControllerTestBase() {
   private val logger = LoggerFactory.getLogger(RunnerControllerTests::class.java)
 
   @MockkSpyBean @Autowired private lateinit var eventPublisher: CsmEventPublisher
+
+  @Autowired
+  @Qualifier("csm-runner-results-archive-executor")
+  private lateinit var runnerResultsArchiveExecutor: Executor
 
   private val solutionParameterId1 = "param1"
   private val solutionParameterDefaultValue1 = "this_is_a_default_value"
@@ -1145,5 +1153,36 @@ class RunnerControllerTests : ControllerTestBase() {
                 "organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/members/GET",
             ),
         )
+  }
+
+  @Test
+  fun download_runner_results_archive_returns_service_unavailable_when_archive_executor_is_saturated() {
+    val runnerId =
+        createRunnerAndReturnId(
+            mvc,
+            organizationId,
+            workspaceId,
+            constructRunnerObject(solutionId = solutionId, runTemplateId = RUNNER_RUN_TEMPLATE),
+        )
+
+    val blockedTasks = 20
+    val releaseLatch = CountDownLatch(1)
+
+    repeat(blockedTasks) {
+      runnerResultsArchiveExecutor.execute { releaseLatch.await(30, TimeUnit.SECONDS) }
+    }
+
+    try {
+      mvc.perform(
+              get(
+                      "/organizations/$organizationId/workspaces/$workspaceId/runners/$runnerId/results/download",
+                  )
+                  .withPlatformAdminHeader(),
+          )
+          .andExpect(status().isServiceUnavailable)
+          .andExpect(jsonPath("$.detail").value("Too many archive downloads in progress."))
+    } finally {
+      releaseLatch.countDown()
+    }
   }
 }
