@@ -5,7 +5,6 @@ package com.cosmotech.common.tests
 import com.redis.testcontainers.RedisContainer
 import dasniko.testcontainers.keycloak.KeycloakContainer
 import org.junit.jupiter.api.AfterAll
-import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.TestInstance
 import org.springframework.test.context.DynamicPropertyRegistry
@@ -62,25 +61,24 @@ open class CsmTestBase {
 
     private fun ensureSeaweedBucketsCreated() {
       listOf(DEFAULT_S3_BUCKET_NAME, DEFAULT_S3_OUTPUTS_BUCKET_NAME).forEach { bucketName ->
-          val result =
-              runCatching {
-                  seaweedServer.execInContainer(
-                      "sh",
-                      "-c",
-                      "echo \"s3.bucket.create -name $bucketName\" | weed shell",
-                  )
-              }
-                  .getOrElse { error ->
-                      throw IllegalStateException(
-                          "Unable to execute SeaweedFS bucket creation command for '$bucketName'.",
-                          error,
-                      )
-                  }
+        val result = runCatching {
+          seaweedServer.execInContainer(
+              "sh",
+              "-c",
+              "echo \"s3.bucket.create -name $bucketName\" | weed shell",
+          )
+        }
+            .getOrElse { error ->
+              throw IllegalStateException(
+                  "Unable to execute SeaweedFS bucket creation command for '$bucketName'.",
+                  error,
+              )
+            }
 
-          require(result.exitCode == 0) {
-              "Unable to create SeaweedFS bucket '$bucketName' (exitCode=${result.exitCode}). " +
-                      "stdout='${result.stdout}' stderr='${result.stderr}'"
-          }
+        require(result.exitCode == 0) {
+          "Unable to create SeaweedFS bucket '$bucketName' (exitCode=${result.exitCode}). " +
+              "stdout='${result.stdout}' stderr='${result.stderr}'"
+        }
       }
     }
 

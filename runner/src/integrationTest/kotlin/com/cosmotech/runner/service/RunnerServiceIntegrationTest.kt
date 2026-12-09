@@ -59,9 +59,14 @@ import io.mockk.every
 import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
 import io.mockk.mockkStatic
+import java.io.ByteArrayInputStream
 import java.io.FileInputStream
 import java.time.Instant
 import java.util.*
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
+import java.util.concurrent.TimeUnit
+import java.util.zip.ZipInputStream
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
@@ -90,11 +95,6 @@ import software.amazon.awssdk.services.s3.model.DeleteBucketRequest
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Request
 import software.amazon.awssdk.services.s3.model.PutObjectRequest
-import java.io.ByteArrayInputStream
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executor
-import java.util.concurrent.TimeUnit
-import java.util.zip.ZipInputStream
 
 @ActiveProfiles(profiles = ["runner-test"])
 @ExtendWith(MockKExtension::class)
@@ -3096,11 +3096,13 @@ class RunnerServiceIntegrationTest : CsmTestBase() {
 
   private fun deleteObjectIfExists(bucketName: String, key: String) {
     runCatching {
-          s3Client.deleteObject(
-              DeleteObjectRequest.builder().bucket(bucketName).key(key).build(),
-          )
+      s3Client.deleteObject(
+          DeleteObjectRequest.builder().bucket(bucketName).key(key).build(),
+      )
+    }
+        .onFailure {
+          logger.debug("Unable to delete object {}/{} during test cleanup", bucketName, key)
         }
-        .onFailure { logger.debug("Unable to delete object {}/{} during test cleanup", bucketName, key) }
   }
 
   fun makeDataset(

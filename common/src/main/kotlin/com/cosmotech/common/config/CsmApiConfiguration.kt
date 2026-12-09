@@ -35,7 +35,6 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
 import org.springframework.web.servlet.config.annotation.CorsRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 
-
 const val CSM_RUNNER_RESULTS_ARCHIVE_EXECUTOR_CORE_POOL_SIZE = 2
 const val CSM_RUNNER_RESULTS_ARCHIVE_EXECUTOR_MAX_POOL_SIZE = 4
 const val CSM_RUNNER_RESULTS_ARCHIVE_EXECUTOR_QUEUE_CAPACITY = 16
