@@ -20,10 +20,10 @@ import com.cosmotech.api.home.runner.RunnerConstants.NEW_USER_ID
 import com.cosmotech.api.home.runner.RunnerConstants.NEW_USER_ROLE
 import com.cosmotech.api.home.runner.RunnerConstants.RUNNER_NAME
 import com.cosmotech.api.home.runner.RunnerConstants.RUNNER_RUN_TEMPLATE
+import com.cosmotech.common.config.CsmPlatformProperties
 import com.cosmotech.common.events.CsmEventPublisher
 import com.cosmotech.common.events.RunStart
 import com.cosmotech.common.events.UpdateRunnerStatus
-import com.cosmotech.common.config.CsmPlatformProperties
 import com.cosmotech.common.rbac.ROLE_ADMIN
 import com.cosmotech.common.rbac.ROLE_EDITOR
 import com.cosmotech.common.rbac.ROLE_NONE
@@ -39,6 +39,11 @@ import com.cosmotech.workspace.domain.WorkspaceSolution
 import com.cosmotech.workspace.domain.WorkspaceUpdateRequest
 import com.ninjasquad.springmockk.MockkSpyBean
 import io.mockk.every
+import java.io.ByteArrayInputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
+import java.util.concurrent.TimeUnit
+import java.util.zip.ZipInputStream
 import org.hamcrest.Matchers.hasItem
 import org.hamcrest.core.StringContains.containsString
 import org.json.JSONObject
@@ -53,8 +58,8 @@ import org.springframework.restdocs.mockmvc.MockMvcRestDocumentation.document
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*
-import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultHandlers
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import software.amazon.awssdk.core.sync.RequestBody
@@ -64,11 +69,6 @@ import software.amazon.awssdk.services.s3.model.DeleteBucketRequest
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Request
 import software.amazon.awssdk.services.s3.model.PutObjectRequest
-import java.io.ByteArrayInputStream
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executor
-import java.util.concurrent.TimeUnit
-import java.util.zip.ZipInputStream
 
 @ActiveProfiles(profiles = ["test"])
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -1330,10 +1330,12 @@ class RunnerControllerTests : ControllerTestBase() {
 
   private fun deleteObjectIfExists(bucketName: String, key: String) {
     runCatching {
-          s3Client.deleteObject(
-              DeleteObjectRequest.builder().bucket(bucketName).key(key).build(),
-          )
+      s3Client.deleteObject(
+          DeleteObjectRequest.builder().bucket(bucketName).key(key).build(),
+      )
+    }
+        .onFailure {
+          logger.debug("Unable to delete object {}/{} during test cleanup", bucketName, key)
         }
-        .onFailure { logger.debug("Unable to delete object {}/{} during test cleanup", bucketName, key) }
   }
 }

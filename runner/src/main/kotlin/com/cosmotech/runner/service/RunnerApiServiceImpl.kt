@@ -37,6 +37,12 @@ import com.cosmotech.runner.domain.RunnerStatus
 import com.cosmotech.runner.domain.RunnerUpdateRequest
 import io.awspring.cloud.s3.S3Exception
 import io.awspring.cloud.s3.S3Template
+import java.io.InputStream
+import java.io.PipedInputStream
+import java.io.PipedOutputStream
+import java.util.concurrent.Executor
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.event.EventListener
@@ -52,12 +58,6 @@ import software.amazon.awssdk.services.s3.model.GetObjectRequest
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Request
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException
-import java.io.InputStream
-import java.io.PipedInputStream
-import java.io.PipedOutputStream
-import java.util.concurrent.Executor
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 
 private const val S3_LISTING_OUTPUT_FILES_ERROR_MESSAGE =
     "Something wrong happened when listing output files"
@@ -295,22 +295,22 @@ internal class RunnerApiServiceImpl(
       runnerId: String,
       filename: String,
   ): Resource {
-      require(".." !in filename) { "Invalid filename: '$filename'. '..' is not allowed" }
-      require("/" !in filename) { "Invalid filename: '$filename'. '/' is not allowed" }
-      getRunner(organizationId, workspaceId, runnerId)
-      val inputStream: InputStream
-      try {
-          inputStream =
-              s3Template
-                  .download(
-                      csmPlatformProperties.s3.bucketName,
-                      "${runnerId}/$filename",
-                  )
-                  .inputStream
-      } catch (exception: NoSuchKeyException) {
-          throw CsmResourceNotFoundException("$filename does not exist.", exception)
-      }
-      return InputStreamResource(inputStream)
+    require(".." !in filename) { "Invalid filename: '$filename'. '..' is not allowed" }
+    require("/" !in filename) { "Invalid filename: '$filename'. '/' is not allowed" }
+    getRunner(organizationId, workspaceId, runnerId)
+    val inputStream: InputStream
+    try {
+      inputStream =
+          s3Template
+              .download(
+                  csmPlatformProperties.s3.bucketName,
+                  "${runnerId}/$filename",
+              )
+              .inputStream
+    } catch (exception: NoSuchKeyException) {
+      throw CsmResourceNotFoundException("$filename does not exist.", exception)
+    }
+    return InputStreamResource(inputStream)
   }
 
   override fun downloadRunnerResultsArchive(
@@ -326,7 +326,14 @@ internal class RunnerApiServiceImpl(
 
     val inputStream = PipedInputStream(ZIP_STREAM_BUFFER_SIZE)
     val outputStream = PipedOutputStream(inputStream)
-    submitArchiveStreamingTask(organizationId, workspaceId, runnerId, zipPrefix, inputStream, outputStream)
+    submitArchiveStreamingTask(
+        organizationId,
+        workspaceId,
+        runnerId,
+        zipPrefix,
+        inputStream,
+        outputStream,
+    )
 
     return InputStreamResource(inputStream)
   }
@@ -399,7 +406,10 @@ internal class RunnerApiServiceImpl(
       key: String,
   ) {
     val getObjectRequest =
-        GetObjectRequest.builder().bucket(csmPlatformProperties.s3.outputsBucketName).key(key).build()
+        GetObjectRequest.builder()
+            .bucket(csmPlatformProperties.s3.outputsBucketName)
+            .key(key)
+            .build()
 
     s3Client.getObject(getObjectRequest).use { objectStream ->
       zipOutputStream.putNextEntry(ZipEntry(entryName))
@@ -458,14 +468,14 @@ internal class RunnerApiServiceImpl(
               .listObjectsV2(listObjectsRequest)
               .contents()
               .firstOrNull { !it.key().endsWith("/") }
-              ?.key()
-          ?: return
+              ?.key() ?: return
 
       s3Client.headObject(
           HeadObjectRequest.builder()
               .bucket(csmPlatformProperties.s3.outputsBucketName)
               .key(firstObjectKey)
-              .build())
+              .build(),
+      )
     } catch (e: NoSuchKeyException) {
       throw CsmResourceNotFoundException("Runner results archive does not exist.", e)
     } catch (e: AwsServiceException) {
@@ -520,7 +530,7 @@ internal class RunnerApiServiceImpl(
       workspaceId: String,
       runnerId: String,
   ): List<RunnerResultMetadata> {
-      getRunner(organizationId, workspaceId, runnerId)
+    getRunner(organizationId, workspaceId, runnerId)
     val result = emptyList<RunnerResultMetadata>()
     try {
       val listObjectsRequest =
