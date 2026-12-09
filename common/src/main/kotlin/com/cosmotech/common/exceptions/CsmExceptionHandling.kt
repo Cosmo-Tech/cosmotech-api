@@ -126,6 +126,17 @@ open class CsmExceptionHandling : ResponseEntityExceptionHandler() {
   }
 
   @ExceptionHandler
+  fun handleCsmServiceUnavailableException(
+      exception: CsmServiceUnavailableException,
+  ): ProblemDetail {
+    val serviceUnavailableStatus = HttpStatus.SERVICE_UNAVAILABLE
+    val problemDetail = ProblemDetail.forStatus(serviceUnavailableStatus)
+    problemDetail.type = URI.create(httpStatusCodeTypePrefix + serviceUnavailableStatus.value())
+    problemDetail.detail = exception.message
+    return problemDetail
+  }
+
+  @ExceptionHandler
   fun handleBadCredentialsException(exception: BadCredentialsException): ProblemDetail {
     val badRequestStatus = HttpStatus.BAD_REQUEST
     val problemDetail = ProblemDetail.forStatus(badRequestStatus)

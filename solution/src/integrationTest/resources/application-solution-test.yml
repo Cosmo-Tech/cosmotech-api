@@ -122,6 +122,7 @@ csm:
     s3:
       endpointUrl: "http://localhost:9000"
       bucketName: "test-bucket"
+      outputsBucketName: "outputs"
       accessKeyId: "s3_username"
       secretAccessKey: "s3_password"
       region: "dummy"

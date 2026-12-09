@@ -113,6 +113,7 @@ csm:
     s3:
       endpointUrl: "http://localhost:9000"
       bucketName: "cosmotech-api"
+      outputsBucketName: "outputs"
       accessKeyId: "s3_username"
       secretAccessKey: "s3_password"
       checksumValidationEnabled: false

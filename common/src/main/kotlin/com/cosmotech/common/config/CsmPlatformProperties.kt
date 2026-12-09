@@ -127,6 +127,8 @@ data class CsmPlatformProperties(
       val endpointUrl: String = "http://localhost:9000",
       /** Bucket name */
       val bucketName: String = "cosmotech-api",
+      /** Outputs Bucket name */
+      val outputsBucketName: String = "outputs",
       /** Credentials: access key id */
       val accessKeyId: String = "",
       /** Credentials: secret access key */

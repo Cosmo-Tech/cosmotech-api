@@ -57,11 +57,14 @@ All URIs are relative to *http://localhost:8080*
 *RunnerApi* | [**createRunnerAccessControl**](Apis/RunnerApi.md#createRunnerAccessControl) | **POST** /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/security/access | Add a control access to the Runner |
 *RunnerApi* | [**deleteRunner**](Apis/RunnerApi.md#deleteRunner) | **DELETE** /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id} | Delete a runner |
 *RunnerApi* | [**deleteRunnerAccessControl**](Apis/RunnerApi.md#deleteRunnerAccessControl) | **DELETE** /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/security/access/{identity_id} | Remove the specified access from the given Runner |
+*RunnerApi* | [**downloadRunnerResultFile**](Apis/RunnerApi.md#downloadRunnerResultFile) | **GET** /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/results/{filename} | Download a runner result file |
+*RunnerApi* | [**downloadRunnerResultsArchive**](Apis/RunnerApi.md#downloadRunnerResultsArchive) | **GET** /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/results/download | Download runner results archive |
 *RunnerApi* | [**getRunner**](Apis/RunnerApi.md#getRunner) | **GET** /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id} | Get the details of a runner |
 *RunnerApi* | [**getRunnerAccessControl**](Apis/RunnerApi.md#getRunnerAccessControl) | **GET** /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/security/access/{identity_id} | Get a control access for the Runner |
 *RunnerApi* | [**getRunnerMembers**](Apis/RunnerApi.md#getRunnerMembers) | **GET** /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/members | Get the members of a Runner |
 *RunnerApi* | [**getRunnerSecurity**](Apis/RunnerApi.md#getRunnerSecurity) | **GET** /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/security | Get the Runner security information |
 *RunnerApi* | [**listRunnerPermissions**](Apis/RunnerApi.md#listRunnerPermissions) | **GET** /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/permissions/{role} | Get the Runner permission by given role |
+*RunnerApi* | [**listRunnerResults**](Apis/RunnerApi.md#listRunnerResults) | **GET** /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/results | List runner result files metadata |
 *RunnerApi* | [**listRunnerSecurityUsers**](Apis/RunnerApi.md#listRunnerSecurityUsers) | **GET** /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/security/users | Get the Runner security users list |
 *RunnerApi* | [**listRunners**](Apis/RunnerApi.md#listRunners) | **GET** /organizations/{organization_id}/workspaces/{workspace_id}/runners | List all Runners |
 *RunnerApi* | [**startRun**](Apis/RunnerApi.md#startRun) | **POST** /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/start | Start a run with runner parameters |
@@ -183,6 +186,7 @@ All URIs are relative to *http://localhost:8080*
  - [RunnerMemberUser](./Models/RunnerMemberUser.md)
  - [RunnerMembers](./Models/RunnerMembers.md)
  - [RunnerResourceSizing](./Models/RunnerResourceSizing.md)
+ - [RunnerResultMetadata](./Models/RunnerResultMetadata.md)
  - [RunnerRole](./Models/RunnerRole.md)
  - [RunnerRunTemplateParameterValue](./Models/RunnerRunTemplateParameterValue.md)
  - [RunnerSecurity](./Models/RunnerSecurity.md)
