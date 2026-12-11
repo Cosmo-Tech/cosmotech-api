@@ -199,10 +199,12 @@ class RunnerMcpTools(
         .serviceConfiguration(S3Configuration.builder().pathStyleAccessEnabled(true).build())
         .credentialsProvider(
             StaticCredentialsProvider.create(
-            AwsBasicCredentials.create(
-                csmPlatformProperties.s3.accessKeyId,
-                csmPlatformProperties.s3.secretAccessKey),
-        ))
+                AwsBasicCredentials.create(
+                    csmPlatformProperties.s3.accessKeyId,
+                    csmPlatformProperties.s3.secretAccessKey,
+                ),
+            ),
+        )
         .build()
   }
 
@@ -230,7 +232,8 @@ class RunnerMcpTools(
   }
 
   private fun toPublicDownloadUrl(signedUrl: String): String {
-    val publicEndpointBaseUrl = csmPlatformProperties.api.baseUrl + csmPlatformProperties.s3.presignedUrlSuffix
+    val publicEndpointBaseUrl =
+        csmPlatformProperties.api.baseUrl + csmPlatformProperties.s3.presignedUrlSuffix
     val publicEndpoint = URI.create(publicEndpointBaseUrl)
     val signedEndpoint = URI.create(signedUrl)
 
@@ -247,7 +250,8 @@ class RunnerMcpTools(
         rewrittenPath,
     )
 
-    // Keep the original raw query string untouched to avoid re-encoding signed parameters (%2F -> %252F).
+    // Keep the original raw query string untouched to avoid re-encoding signed parameters (%2F ->
+    // %252F).
     return "${publicEndpoint.scheme}://${publicEndpoint.rawAuthority}$rewrittenPath$querySuffix"
   }
 }
