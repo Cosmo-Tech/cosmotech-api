@@ -523,6 +523,79 @@ paths:
         "404":
           description: the Runner specified is unknown or you don't have access to it
 
+  /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/results:
+    parameters:
+      - $ref: '#/components/parameters/organizationId'
+      - $ref: '#/components/parameters/workspaceId'
+      - $ref: '#/components/parameters/runnerId'
+    get:
+      operationId: listRunnerResults
+      tags:
+        - runner
+      description: "Retrieve the list of available result files for a runner."
+      summary: List runner result files metadata
+      responses:
+        "200":
+          description: The runner result files metadata list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RunnerResultMetadata'
+            application/yaml:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RunnerResultMetadata'
+        "404":
+          description: the Runner specified is unknown or you don't have access to it
+
+  /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/results/download:
+    parameters:
+      - $ref: '#/components/parameters/organizationId'
+      - $ref: '#/components/parameters/workspaceId'
+      - $ref: '#/components/parameters/runnerId'
+    get:
+      operationId: downloadRunnerResultsArchive
+      tags:
+        - runner
+      description: "Download all runner result files as a ZIP archive."
+      summary: Download runner results archive
+      responses:
+        "200":
+          description: Runner results ZIP archive
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: the Runner specified is unknown or you don't have access to it
+
+  /organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/results/{filename}:
+    parameters:
+      - $ref: '#/components/parameters/organizationId'
+      - $ref: '#/components/parameters/workspaceId'
+      - $ref: '#/components/parameters/runnerId'
+      - $ref: '#/components/parameters/filename'
+    get:
+      operationId: downloadRunnerResultFile
+      tags:
+        - runner
+      description: "Download a specific runner result file by filename."
+      summary: Download a runner result file
+      responses:
+        "200":
+          description: Runner result file
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: the Runner or the result file specified is unknown or you don't have access to it
+
 components:
   securitySchemes:
     oAuth2AuthCode:
@@ -572,6 +645,13 @@ components:
       required: false
       schema:
         type: integer
+    filename:
+      name: filename
+      in: path
+      description: the result filename
+      required: true
+      schema:
+        type: string
   schemas:
     # Base Runner object that includes all information
     Runner:
@@ -1031,6 +1111,26 @@ components:
         - id
         - role
         - users
+
+    RunnerResultMetadata:
+      type: object
+      description: Metadata for a runner result file
+      properties:
+        name:
+          type: string
+          description: the result filename
+        size:
+          type: integer
+          format: int64
+          description: the result file size in bytes
+        updated_date:
+          type: string
+          description: The update timestamp in milliseconds since epoch, represented as a string
+          pattern: '^\\d+$'
+      required:
+        - name
+        - size
+        - updated_date
 
   examples:
     BreweryRunnerIn:

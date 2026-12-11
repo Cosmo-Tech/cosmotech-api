@@ -5,7 +5,6 @@ package com.cosmotech.common.tests
 import com.redis.testcontainers.RedisContainer
 import dasniko.testcontainers.keycloak.KeycloakContainer
 import org.junit.jupiter.api.AfterAll
-import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.TestInstance
 import org.springframework.test.context.DynamicPropertyRegistry
@@ -23,6 +22,8 @@ open class CsmTestBase {
 
   companion object {
     private const val DEFAULT_REDIS_PORT = 6379
+    private const val DEFAULT_S3_BUCKET_NAME = "test-bucket"
+    private const val DEFAULT_S3_OUTPUTS_BUCKET_NAME = "outputs"
 
     var postgres: PostgreSQLContainer =
         PostgreSQLContainer("postgres:latest")
@@ -39,7 +40,7 @@ open class CsmTestBase {
                 mapOf(
                     "AWS_ACCESS_KEY_ID" to "test",
                     "AWS_SECRET_ACCESS_KEY" to "test",
-                    "S3_BUCKET" to "test-bucket",
+                    "S3_BUCKET" to DEFAULT_S3_BUCKET_NAME,
                     "S3_REGION" to "us-east-1",
                 ),
             )
@@ -54,8 +55,33 @@ open class CsmTestBase {
       redisServer.start()
       postgres.start()
       seaweedServer.start()
-      seaweedServer.execInContainer("echo \"s3.bucket.create -name test-bucket\" | weed shell")
+      ensureSeaweedBucketsCreated()
       keycloakServer.start()
+    }
+
+    private fun ensureSeaweedBucketsCreated() {
+      listOf(DEFAULT_S3_BUCKET_NAME, DEFAULT_S3_OUTPUTS_BUCKET_NAME).forEach { bucketName ->
+        val result = runCatching {
+          seaweedServer.execInContainer(
+              "sh",
+              "-c",
+              "echo \"s3.bucket.create -name $bucketName\" | weed shell",
+          )
+        }
+            .getOrElse { error ->
+              throw IllegalStateException(
+                  "Unable to execute SeaweedFS bucket creation command for '$bucketName'.",
+                  error,
+              )
+            }
+
+        val bucketAlreadyExists =
+            result.stderr.contains("bucket $bucketName already exists", ignoreCase = true)
+        require(result.exitCode == 0 || bucketAlreadyExists) {
+          "Unable to create SeaweedFS bucket '$bucketName' (exitCode=${result.exitCode}). " +
+              "stdout='${result.stdout}' stderr='${result.stderr}'"
+        }
+      }
     }
 
     @JvmStatic
@@ -117,14 +143,6 @@ open class CsmTestBase {
       }
       registry.add("csm.platform.identityProvider.identity.tenantId") { KEYCLOAK_TENANT_ID }
     }
-  }
-
-  @BeforeAll
-  fun beforeAll() {
-    keycloakServer.start()
-    redisServer.start()
-    seaweedServer.start()
-    postgres.start()
   }
 
   @BeforeEach

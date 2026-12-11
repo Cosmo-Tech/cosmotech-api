@@ -6,6 +6,8 @@ import com.cosmotech.common.config.CsmPlatformProperties
 import com.cosmotech.common.events.GetRunnerAttachedToDataset
 import com.cosmotech.common.events.RunDeleted
 import com.cosmotech.common.events.RunType
+import com.cosmotech.common.exceptions.CsmResourceNotFoundException
+import com.cosmotech.common.exceptions.CsmServiceUnavailableException
 import com.cosmotech.common.rbac.PERMISSION_CREATE_CHILDREN
 import com.cosmotech.common.rbac.PERMISSION_DELETE
 import com.cosmotech.common.rbac.PERMISSION_LAUNCH
@@ -28,22 +30,54 @@ import com.cosmotech.runner.domain.RunnerCreateRequest
 import com.cosmotech.runner.domain.RunnerMemberGroup
 import com.cosmotech.runner.domain.RunnerMemberUser
 import com.cosmotech.runner.domain.RunnerMembers
+import com.cosmotech.runner.domain.RunnerResultMetadata
 import com.cosmotech.runner.domain.RunnerRole
 import com.cosmotech.runner.domain.RunnerSecurity
 import com.cosmotech.runner.domain.RunnerStatus
 import com.cosmotech.runner.domain.RunnerUpdateRequest
+import io.awspring.cloud.s3.S3Exception
+import io.awspring.cloud.s3.S3Template
+import java.io.InputStream
+import java.io.PipedInputStream
+import java.io.PipedOutputStream
+import java.util.concurrent.Executor
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.event.EventListener
+import org.springframework.core.io.InputStreamResource
+import org.springframework.core.io.Resource
+import org.springframework.core.task.TaskRejectedException
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
+import software.amazon.awssdk.awscore.exception.AwsServiceException
+import software.amazon.awssdk.core.exception.SdkClientException
+import software.amazon.awssdk.services.s3.S3Client
+import software.amazon.awssdk.services.s3.model.GetObjectRequest
+import software.amazon.awssdk.services.s3.model.HeadObjectRequest
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Request
+import software.amazon.awssdk.services.s3.model.NoSuchKeyException
+
+private const val S3_LISTING_OUTPUT_FILES_ERROR_MESSAGE =
+    "Something wrong happened when listing output files"
+private const val S3_STREAMING_OUTPUT_ARCHIVE_ERROR_MESSAGE =
+    "Something wrong happened when streaming runner results archive"
+private const val RUNNER_ARCHIVE_TASK_REJECTED_ERROR_MESSAGE =
+    "Runner archive download queue is full"
+private const val ZIP_STREAM_BUFFER_SIZE = 64 * 1024
 
 @Service
-@Suppress("TooManyFunctions", "UnusedPrivateMember", "UNCHECKED_CAST")
+@Suppress("TooManyFunctions", "UnusedPrivateMember", "UNCHECKED_CAST", "TooGenericExceptionCaught")
 internal class RunnerApiServiceImpl(
     private val csmPlatformProperties: CsmPlatformProperties,
     private val runnerServiceManager: RunnerServiceManager,
     private val datasetApiServiceInterface: DatasetApiServiceInterface,
     private val keycloak: KeycloakClient,
+    private val s3Template: S3Template,
+    private val s3Client: S3Client,
+    @Qualifier("csm-runner-results-archive-executor")
+    private val runnerResultsArchiveExecutor: Executor,
 ) : RunnerApiServiceInterface {
 
   private val logger = LoggerFactory.getLogger(RunnerApiServiceImpl::class.java)
@@ -255,6 +289,218 @@ internal class RunnerApiServiceImpl(
     runnerService.saveInstance(runnerInstance.stamp())
   }
 
+  override fun downloadRunnerResultFile(
+      organizationId: String,
+      workspaceId: String,
+      runnerId: String,
+      filename: String,
+  ): Resource {
+    require(".." !in filename) { "Invalid filename: '$filename'. '..' is not allowed" }
+    require("/" !in filename) { "Invalid filename: '$filename'. '/' is not allowed" }
+    getRunner(organizationId, workspaceId, runnerId)
+    val inputStream: InputStream
+    try {
+      inputStream =
+          s3Template
+              .download(
+                  csmPlatformProperties.s3.bucketName,
+                  "${runnerId}/$filename",
+              )
+              .inputStream
+    } catch (exception: NoSuchKeyException) {
+      throw CsmResourceNotFoundException("$filename does not exist.", exception)
+    }
+    return InputStreamResource(inputStream)
+  }
+
+  override fun downloadRunnerResultsArchive(
+      organizationId: String,
+      workspaceId: String,
+      runnerId: String,
+  ): Resource {
+    getRunner(organizationId, workspaceId, runnerId)
+    val zipPrefix = "$runnerId/"
+
+    // Validate storage access before committing the HTTP response stream.
+    preflightArchiveDownload(organizationId, workspaceId, runnerId, zipPrefix)
+
+    val inputStream = PipedInputStream(ZIP_STREAM_BUFFER_SIZE)
+    val outputStream = PipedOutputStream(inputStream)
+    submitArchiveStreamingTask(
+        organizationId,
+        workspaceId,
+        runnerId,
+        zipPrefix,
+        inputStream,
+        outputStream,
+    )
+
+    return InputStreamResource(inputStream)
+  }
+
+  private fun submitArchiveStreamingTask(
+      organizationId: String,
+      workspaceId: String,
+      runnerId: String,
+      zipPrefix: String,
+      inputStream: PipedInputStream,
+      outputStream: PipedOutputStream,
+  ) {
+    try {
+      runnerResultsArchiveExecutor.execute {
+        streamRunnerResultsArchive(organizationId, workspaceId, runnerId, zipPrefix, outputStream)
+      }
+    } catch (e: TaskRejectedException) {
+      logger.error(
+          "{} (organizationId={}, workspaceId={}, runnerId={})",
+          RUNNER_ARCHIVE_TASK_REJECTED_ERROR_MESSAGE,
+          organizationId,
+          workspaceId,
+          runnerId,
+          e,
+      )
+      outputStream.close()
+      inputStream.close()
+      throw CsmServiceUnavailableException("Too many archive downloads in progress.", e)
+    }
+  }
+
+  private fun streamRunnerResultsArchive(
+      organizationId: String,
+      workspaceId: String,
+      runnerId: String,
+      zipPrefix: String,
+      outputStream: PipedOutputStream,
+  ) {
+    var currentKey = "<none>"
+    try {
+      ZipOutputStream(outputStream).use { zipOutputStream ->
+        val listObjectsRequest =
+            ListObjectsV2Request.builder()
+                .bucket(csmPlatformProperties.s3.outputsBucketName)
+                .prefix(zipPrefix)
+                .build()
+
+        s3Client.listObjectsV2Paginator(listObjectsRequest).stream().forEach { page ->
+          page.contents().forEach { s3Object ->
+            val entryName = toArchiveEntryName(zipPrefix, s3Object.key()) ?: return@forEach
+            currentKey = s3Object.key()
+            writeObjectToZip(zipOutputStream, entryName, s3Object.key())
+          }
+        }
+      }
+    } catch (e: AwsServiceException) {
+      logArchiveStreamingFailure(organizationId, workspaceId, runnerId, currentKey, e)
+    } catch (e: SdkClientException) {
+      logArchiveStreamingFailure(organizationId, workspaceId, runnerId, currentKey, e)
+    } catch (e: Exception) {
+      logArchiveStreamingFailure(organizationId, workspaceId, runnerId, currentKey, e)
+    } finally {
+      outputStream.close()
+    }
+  }
+
+  private fun writeObjectToZip(
+      zipOutputStream: ZipOutputStream,
+      entryName: String,
+      key: String,
+  ) {
+    val getObjectRequest =
+        GetObjectRequest.builder()
+            .bucket(csmPlatformProperties.s3.outputsBucketName)
+            .key(key)
+            .build()
+
+    s3Client.getObject(getObjectRequest).use { objectStream ->
+      zipOutputStream.putNextEntry(ZipEntry(entryName))
+      objectStream.copyTo(zipOutputStream, ZIP_STREAM_BUFFER_SIZE)
+      zipOutputStream.closeEntry()
+    }
+  }
+
+  private fun logArchiveStreamingFailure(
+      organizationId: String,
+      workspaceId: String,
+      runnerId: String,
+      currentKey: String,
+      exception: Exception,
+  ) {
+    logger.error(
+        "{} (organizationId={}, workspaceId={}, runnerId={}, key={})",
+        S3_STREAMING_OUTPUT_ARCHIVE_ERROR_MESSAGE,
+        organizationId,
+        workspaceId,
+        runnerId,
+        currentKey,
+        exception,
+    )
+  }
+
+  private fun toArchiveEntryName(prefix: String, key: String): String? {
+    val entryName = key.removePrefix(prefix)
+    if (entryName.isBlank() || entryName.endsWith("/")) return null
+
+    // Prevent unsafe ZIP entry names if malformed S3 keys are present.
+    if (entryName.startsWith("/") || ".." in entryName) {
+      logger.warn("Skipping unsafe archive entry name: {}", entryName)
+      return null
+    }
+
+    return entryName
+  }
+
+  private fun preflightArchiveDownload(
+      organizationId: String,
+      workspaceId: String,
+      runnerId: String,
+      zipPrefix: String,
+  ) {
+    try {
+      val listObjectsRequest =
+          ListObjectsV2Request.builder()
+              .bucket(csmPlatformProperties.s3.outputsBucketName)
+              .prefix(zipPrefix)
+              .maxKeys(1)
+              .build()
+
+      val firstObjectKey =
+          s3Client
+              .listObjectsV2(listObjectsRequest)
+              .contents()
+              .firstOrNull { !it.key().endsWith("/") }
+              ?.key() ?: return
+
+      s3Client.headObject(
+          HeadObjectRequest.builder()
+              .bucket(csmPlatformProperties.s3.outputsBucketName)
+              .key(firstObjectKey)
+              .build(),
+      )
+    } catch (e: NoSuchKeyException) {
+      throw CsmResourceNotFoundException("Runner results archive does not exist.", e)
+    } catch (e: AwsServiceException) {
+      logger.error(
+          "{} during preflight (organizationId={}, workspaceId={}, runnerId={})",
+          S3_STREAMING_OUTPUT_ARCHIVE_ERROR_MESSAGE,
+          organizationId,
+          workspaceId,
+          runnerId,
+          e,
+      )
+      throw CsmServiceUnavailableException("Unable to stream runner results archive.", e)
+    } catch (e: SdkClientException) {
+      logger.error(
+          "{} during preflight (organizationId={}, workspaceId={}, runnerId={})",
+          S3_STREAMING_OUTPUT_ARCHIVE_ERROR_MESSAGE,
+          organizationId,
+          workspaceId,
+          runnerId,
+          e,
+      )
+      throw CsmServiceUnavailableException("Unable to stream runner results archive.", e)
+    }
+  }
+
   override fun getRunnerSecurity(
       organizationId: String,
       workspaceId: String,
@@ -277,6 +523,47 @@ internal class RunnerApiServiceImpl(
     runnerService.getInstance(runnerId).userHasPermission(PERMISSION_READ_SECURITY)
 
     return com.cosmotech.common.rbac.getPermissions(role, getRunnerRolesDefinition())
+  }
+
+  override fun listRunnerResults(
+      organizationId: String,
+      workspaceId: String,
+      runnerId: String,
+  ): List<RunnerResultMetadata> {
+    getRunner(organizationId, workspaceId, runnerId)
+    val result = emptyList<RunnerResultMetadata>()
+    try {
+      val listObjectsRequest =
+          ListObjectsV2Request.builder()
+              .bucket(csmPlatformProperties.s3.outputsBucketName)
+              .prefix("$runnerId/")
+              .build()
+
+      try {
+        return s3Client
+            .listObjectsV2Paginator(listObjectsRequest)
+            .stream()
+            .flatMap { s3Object ->
+              s3Object.contents().stream().map {
+                RunnerResultMetadata(
+                    name = it.key().removePrefix("$runnerId/"),
+                    propertySize = it.size(),
+                    updatedDate = it.lastModified().toString(),
+                )
+              }
+            }
+            .toList()
+      } catch (e: AwsServiceException) {
+        logger.error(S3_LISTING_OUTPUT_FILES_ERROR_MESSAGE, e)
+      } catch (e: SdkClientException) {
+        logger.error(S3_LISTING_OUTPUT_FILES_ERROR_MESSAGE, e)
+      } catch (e: S3Exception) {
+        logger.error(S3_LISTING_OUTPUT_FILES_ERROR_MESSAGE, e)
+      }
+    } catch (e: Exception) {
+      logger.error(S3_LISTING_OUTPUT_FILES_ERROR_MESSAGE, e)
+    }
+    return result
   }
 
   override fun listRunnerSecurityUsers(

@@ -473,6 +473,12 @@ entity RunnerResourceSizing {
     * limits: ResourceSizeInfo
 }
 
+entity RunnerResultMetadata {
+    * name: String
+    * size: Long
+    * updated_date: String
+}
+
 entity RunnerRole {
     * role: String
 }

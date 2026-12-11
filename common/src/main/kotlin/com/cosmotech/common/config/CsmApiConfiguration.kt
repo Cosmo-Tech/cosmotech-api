@@ -31,8 +31,13 @@ import org.springframework.http.converter.ResourceHttpMessageConverter
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter
 import org.springframework.http.converter.yaml.JacksonYamlHttpMessageConverter
 import org.springframework.scheduling.annotation.EnableAsync
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
 import org.springframework.web.servlet.config.annotation.CorsRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
+
+const val CSM_RUNNER_RESULTS_ARCHIVE_EXECUTOR_CORE_POOL_SIZE = 2
+const val CSM_RUNNER_RESULTS_ARCHIVE_EXECUTOR_MAX_POOL_SIZE = 4
+const val CSM_RUNNER_RESULTS_ARCHIVE_EXECUTOR_QUEUE_CAPACITY = 16
 
 @Configuration
 @ConfigurationPropertiesScan(basePackages = ["com.cosmotech"])
@@ -45,6 +50,17 @@ open class CsmApiConfiguration {
       Executors.newCachedThreadPool(
           BasicThreadFactory.builder().namingPattern("csm-event-handler-%d").build(),
       )
+
+  @Bean(name = ["csm-runner-results-archive-executor"])
+  open fun runnerResultsArchiveExecutor(): Executor =
+      ThreadPoolTaskExecutor().apply {
+        corePoolSize = CSM_RUNNER_RESULTS_ARCHIVE_EXECUTOR_CORE_POOL_SIZE
+        maxPoolSize = CSM_RUNNER_RESULTS_ARCHIVE_EXECUTOR_MAX_POOL_SIZE
+        queueCapacity = CSM_RUNNER_RESULTS_ARCHIVE_EXECUTOR_QUEUE_CAPACITY
+        setThreadNamePrefix("csm-runner-archive-")
+        setWaitForTasksToCompleteOnShutdown(false)
+        initialize()
+      }
 
   fun yamlHttpMessageConverter(): JacksonYamlHttpMessageConverter {
     val jacksonYamlHttpMessageConverter = JacksonYamlHttpMessageConverter(yamlObjectMapper())

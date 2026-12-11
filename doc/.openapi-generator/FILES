@@ -68,6 +68,7 @@ Models/RunnerMemberGroup.md
 Models/RunnerMemberUser.md
 Models/RunnerMembers.md
 Models/RunnerResourceSizing.md
+Models/RunnerResultMetadata.md
 Models/RunnerRole.md
 Models/RunnerRunTemplateParameterValue.md
 Models/RunnerSecurity.md

@@ -12,6 +12,7 @@ import com.cosmotech.common.events.RunStart
 import com.cosmotech.common.events.UpdateRunnerStatus
 import com.cosmotech.common.exceptions.CsmAccessForbiddenException
 import com.cosmotech.common.exceptions.CsmResourceNotFoundException
+import com.cosmotech.common.exceptions.CsmServiceUnavailableException
 import com.cosmotech.common.rbac.ROLE_ADMIN
 import com.cosmotech.common.rbac.ROLE_EDITOR
 import com.cosmotech.common.rbac.ROLE_NONE
@@ -58,9 +59,14 @@ import io.mockk.every
 import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
 import io.mockk.mockkStatic
+import java.io.ByteArrayInputStream
 import java.io.FileInputStream
 import java.time.Instant
 import java.util.*
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
+import java.util.concurrent.TimeUnit
+import java.util.zip.ZipInputStream
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
@@ -74,6 +80,7 @@ import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.core.io.InputStreamResource
 import org.springframework.core.io.ResourceLoader
@@ -81,6 +88,13 @@ import org.springframework.http.MediaType
 import org.springframework.mock.web.MockMultipartFile
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.util.ReflectionTestUtils
+import software.amazon.awssdk.core.sync.RequestBody
+import software.amazon.awssdk.services.s3.S3Client
+import software.amazon.awssdk.services.s3.model.CreateBucketRequest
+import software.amazon.awssdk.services.s3.model.DeleteBucketRequest
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Request
+import software.amazon.awssdk.services.s3.model.PutObjectRequest
 
 @ActiveProfiles(profiles = ["runner-test"])
 @ExtendWith(MockKExtension::class)
@@ -109,6 +123,11 @@ class RunnerServiceIntegrationTest : CsmTestBase() {
   @Autowired lateinit var runnerApiService: RunnerApiServiceInterface
   @Autowired lateinit var csmPlatformProperties: CsmPlatformProperties
   @Autowired lateinit var resourceLoader: ResourceLoader
+  @Autowired lateinit var s3Client: S3Client
+
+  @Autowired
+  @Qualifier("csm-runner-results-archive-executor")
+  lateinit var runnerResultsArchiveExecutor: Executor
 
   @Autowired lateinit var runnerScheduledTasks: RunnerScheduledTasks
 
@@ -2960,6 +2979,130 @@ class RunnerServiceIntegrationTest : CsmTestBase() {
     assertDoesNotThrow {
       runnerApiService.listRunners(organizationSaved.id, workspaceSaved.id, null, null)
     }
+  }
+
+  @Test
+  fun `downloadRunnerResultsArchive returns service unavailable when archive executor is saturated`() {
+    val blockedTasks = 20
+    val releaseLatch = CountDownLatch(1)
+
+    repeat(blockedTasks) {
+      runnerResultsArchiveExecutor.execute { releaseLatch.await(30, TimeUnit.SECONDS) }
+    }
+
+    try {
+      val exception =
+          assertThrows<CsmServiceUnavailableException> {
+            runnerApiService.downloadRunnerResultsArchive(
+                organizationSaved.id,
+                workspaceSaved.id,
+                runnerSaved.id,
+            )
+          }
+      assertEquals("Too many archive downloads in progress.", exception.message)
+    } finally {
+      releaseLatch.countDown()
+    }
+  }
+
+  @Test
+  fun `downloadRunnerResultsArchive returns a non-empty archive with expected content`() {
+    val outputsBucketName = csmPlatformProperties.s3.outputsBucketName
+    val firstKey = "${runnerSaved.id}/result-1.txt"
+    val secondKey = "${runnerSaved.id}/subfolder/result-2.json"
+
+    s3Client.putObject(
+        PutObjectRequest.builder().bucket(outputsBucketName).key(firstKey).build(),
+        RequestBody.fromString("first-result"),
+    )
+    s3Client.putObject(
+        PutObjectRequest.builder().bucket(outputsBucketName).key(secondKey).build(),
+        RequestBody.fromString("{\"status\":\"ok\"}"),
+    )
+
+    try {
+      val archiveResource =
+          runnerApiService.downloadRunnerResultsArchive(
+              organizationSaved.id,
+              workspaceSaved.id,
+              runnerSaved.id,
+          )
+
+      val archiveEntries = unzipEntries(archiveResource.inputStream.readBytes())
+      assertTrue(archiveEntries.isNotEmpty())
+      assertEquals("first-result", archiveEntries["result-1.txt"])
+      assertEquals("{\"status\":\"ok\"}", archiveEntries["subfolder/result-2.json"])
+    } finally {
+      deleteObjectIfExists(outputsBucketName, firstKey)
+      deleteObjectIfExists(outputsBucketName, secondKey)
+    }
+  }
+
+  @Test
+  fun `downloadRunnerResultsArchive returns an empty archive when runner has no result`() {
+    val archiveResource =
+        runnerApiService.downloadRunnerResultsArchive(
+            organizationSaved.id,
+            workspaceSaved.id,
+            runnerSaved.id,
+        )
+
+    val archiveEntries = unzipEntries(archiveResource.inputStream.readBytes())
+    assertTrue(archiveEntries.isEmpty())
+  }
+
+  @Test
+  fun `downloadRunnerResultsArchive returns service unavailable when outputs bucket is missing`() {
+    val outputsBucketName = csmPlatformProperties.s3.outputsBucketName
+    deleteAllObjects(outputsBucketName)
+    s3Client.deleteBucket(DeleteBucketRequest.builder().bucket(outputsBucketName).build())
+
+    try {
+      val exception =
+          assertThrows<CsmServiceUnavailableException> {
+            runnerApiService.downloadRunnerResultsArchive(
+                organizationSaved.id,
+                workspaceSaved.id,
+                runnerSaved.id,
+            )
+          }
+      assertEquals("Unable to stream runner results archive.", exception.message)
+    } finally {
+      s3Client.createBucket(CreateBucketRequest.builder().bucket(outputsBucketName).build())
+    }
+  }
+
+  private fun unzipEntries(archiveContent: ByteArray): Map<String, String> {
+    val entries = mutableMapOf<String, String>()
+    ZipInputStream(ByteArrayInputStream(archiveContent)).use { zipInputStream ->
+      var entry = zipInputStream.nextEntry
+      while (entry != null) {
+        if (!entry.isDirectory) {
+          entries[entry.name] = zipInputStream.readBytes().toString(Charsets.UTF_8)
+        }
+        zipInputStream.closeEntry()
+        entry = zipInputStream.nextEntry
+      }
+    }
+    return entries
+  }
+
+  private fun deleteAllObjects(bucketName: String) {
+    val request = ListObjectsV2Request.builder().bucket(bucketName).build()
+    s3Client.listObjectsV2Paginator(request).stream().forEach { page ->
+      page.contents().forEach { s3Object -> deleteObjectIfExists(bucketName, s3Object.key()) }
+    }
+  }
+
+  private fun deleteObjectIfExists(bucketName: String, key: String) {
+    runCatching {
+      s3Client.deleteObject(
+          DeleteObjectRequest.builder().bucket(bucketName).key(key).build(),
+      )
+    }
+        .onFailure {
+          logger.debug("Unable to delete object {}/{} during test cleanup", bucketName, key)
+        }
   }
 
   fun makeDataset(
