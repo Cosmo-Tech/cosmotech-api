@@ -75,7 +75,9 @@ open class CsmTestBase {
               )
             }
 
-        require(result.exitCode == 0) {
+        val bucketAlreadyExists =
+            result.stderr.contains("bucket $bucketName already exists", ignoreCase = true)
+        require(result.exitCode == 0 || bucketAlreadyExists) {
           "Unable to create SeaweedFS bucket '$bucketName' (exitCode=${result.exitCode}). " +
               "stdout='${result.stdout}' stderr='${result.stderr}'"
         }
