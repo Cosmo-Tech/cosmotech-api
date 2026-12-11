@@ -128,15 +128,19 @@ data class CsmPlatformProperties(
       /** Bucket name */
       val bucketName: String = "cosmotech-api",
       /** Outputs Bucket name */
-      val outputsBucketName: String = "outputs",
+      val outputsBucketName: String = "cosmotech-api",
       /** Credentials: access key id */
       val accessKeyId: String = "",
       /** Credentials: secret access key */
       val secretAccessKey: String = "",
       /** Storage region */
-      val region: String = "",
+      val region: String = "eu-west-3",
       /** Checksum Validation */
       val checksumValidationEnabled: Boolean = false,
+      /** Presigned URL TTL in minutes */
+      val presignedUrlTtlMinutes: Long = 15,
+      /** Suffix URL for presigned url */
+      val presignedUrlSuffix: String = "/files",
   )
 
   data class Argo(

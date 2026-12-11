@@ -113,10 +113,12 @@ csm:
     s3:
       endpointUrl: "http://localhost:9000"
       bucketName: "cosmotech-api"
-      outputsBucketName: "outputs"
+      outputsBucketName: "cosmotech-api"
       accessKeyId: "s3_username"
       secretAccessKey: "s3_password"
       checksumValidationEnabled: false
+      presignedUrlTtlMinutes: 15
+      presignedUrlSuffix: "/files"
     argo:
       base-uri: "https://localhost:2746"
       image-pull-secrets: []
