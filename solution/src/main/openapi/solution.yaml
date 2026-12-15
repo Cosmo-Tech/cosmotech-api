@@ -1234,6 +1234,8 @@ components:
           type: string
           x-field-extra-annotation: "@com.redis.om.spring.annotations.Indexed"
           description: The identity id
+          minLength: 1
+          x-size-message: "cannot be empty"
           example: "user@company.com"
         role:
           type: string

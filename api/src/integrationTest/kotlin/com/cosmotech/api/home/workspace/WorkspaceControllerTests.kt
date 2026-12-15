@@ -19,6 +19,7 @@ import com.cosmotech.api.home.workspace.WorkspaceConstants.WORKSPACE_NAME
 import com.cosmotech.common.rbac.ROLE_ADMIN
 import com.cosmotech.common.rbac.ROLE_EDITOR
 import com.cosmotech.common.rbac.ROLE_NONE
+import com.cosmotech.common.rbac.ROLE_USER
 import com.cosmotech.common.rbac.ROLE_VIEWER
 import com.cosmotech.workspace.domain.WorkspaceAccessControl
 import com.cosmotech.workspace.domain.WorkspaceSecurity
@@ -166,6 +167,30 @@ class WorkspaceControllerTests : ControllerTestBase() {
         .andExpect(jsonPath("$.security.accessControlList[1].id").value(NEW_USER_ID))
         .andDo(MockMvcResultHandlers.print())
         .andDo(document("organizations/{organization_id}/workspaces/POST"))
+  }
+
+  @Test
+  fun create_workspace_with_blank_access_control_id_is_rejected() {
+    val request =
+        constructWorkspaceCreateRequest(
+            solutionId = solutionId,
+            security =
+                WorkspaceSecurity(
+                    default = ROLE_NONE,
+                    accessControlList =
+                        mutableListOf(WorkspaceAccessControl(id = "", role = ROLE_USER)),
+                ),
+        )
+
+    mvc.perform(
+            post("/organizations/$organizationId/workspaces")
+                .withPlatformAdminHeader()
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(JSONObject(request).toString())
+                .accept(MediaType.APPLICATION_JSON)
+                .with(csrf()),
+        )
+        .andExpect(status().isBadRequest)
   }
 
   @Test
@@ -447,6 +472,26 @@ class WorkspaceControllerTests : ControllerTestBase() {
                 "organizations/{organization_id}/workspaces/{workspace_id}/security/access/POST",
             ),
         )
+  }
+
+  @Test
+  fun add_workspace_security_access_with_blank_id_is_rejected() {
+    val workspaceId =
+        createWorkspaceAndReturnId(
+            mvc,
+            organizationId,
+            constructWorkspaceCreateRequest(solutionId = solutionId),
+        )
+
+    mvc.perform(
+            post("/organizations/$organizationId/workspaces/$workspaceId/security/access")
+                .withPlatformAdminHeader()
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(JSONObject(WorkspaceAccessControl(id = "", role = ROLE_USER)).toString())
+                .accept(MediaType.APPLICATION_JSON)
+                .with(csrf()),
+        )
+        .andExpect(status().isBadRequest)
   }
 
   @Test

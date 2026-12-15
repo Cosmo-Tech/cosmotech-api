@@ -144,6 +144,10 @@ internal class WorkspaceServiceImpl(
         organizationId,
         listOf(PERMISSION_READ, PERMISSION_CREATE_CHILDREN),
     )
+    val accessControlList = workspaceCreateRequest.security?.accessControlList
+    require(accessControlList == null || accessControlList.all { it.id.isNotBlank() }) {
+      "All access control list entries must have a non-blank id"
+    }
 
     // Validate Solution ID
     workspaceCreateRequest.solution.solutionId.let {
@@ -496,6 +500,7 @@ internal class WorkspaceServiceImpl(
     require(!users.contains(workspaceAccessControl.id)) {
       "User is already in this Workspace security"
     }
+    require(workspaceAccessControl.id.isNotBlank()) { "id must not be blank" }
     val rbacSecurity =
         csmRbac.addEntityRole(
             organization.security.toGenericSecurity(organizationId),

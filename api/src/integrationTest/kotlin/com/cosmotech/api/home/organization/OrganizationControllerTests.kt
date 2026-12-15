@@ -100,6 +100,23 @@ class OrganizationControllerTests : ControllerTestBase() {
   }
 
   @Test
+  fun create_organization_with_empty_id_in_acl() {
+    mvc.perform(
+            post("/organizations")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """{"name":"$ORGANIZATION_NAME","security":{"default":"$ROLE_NONE","accessControlList":[{"id":"", "role":"$NEW_USER_ROLE"}] }}""",
+                )
+                .withPlatformAdminHeader()
+                .accept(MediaType.APPLICATION_JSON)
+                .with(csrf()),
+        )
+        .andExpect(status().is4xxClientError)
+        .andExpect(jsonPath("$.detail").value("security.accessControlList[0].id: cannot be empty"))
+        .andDo(MockMvcResultHandlers.print())
+  }
+
+  @Test
   fun update_organization() {
 
     val organizationId = createOrganizationAndReturnId(mvc, constructOrganizationCreateRequest())
@@ -232,6 +249,24 @@ class OrganizationControllerTests : ControllerTestBase() {
         .andExpect(jsonPath("$.id").value(NEW_USER_ID))
         .andDo(MockMvcResultHandlers.print())
         .andDo(document("organizations/{organization_id}/security/access/POST"))
+  }
+
+  @Test
+  fun add_organization_security_access_with_empty_id() {
+
+    val organizationId = createOrganizationAndReturnId(mvc, constructOrganizationCreateRequest())
+
+    mvc.perform(
+            post("/organizations/$organizationId/security/access")
+                .contentType(MediaType.APPLICATION_JSON)
+                .withPlatformAdminHeader()
+                .content("""{"id":"","role":"$NEW_USER_ROLE"}""")
+                .accept(MediaType.APPLICATION_JSON)
+                .with(csrf()),
+        )
+        .andExpect(status().is4xxClientError)
+        .andExpect(jsonPath("$.detail").value("id: cannot be empty"))
+        .andDo(MockMvcResultHandlers.print())
   }
 
   @Test

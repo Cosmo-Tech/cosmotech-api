@@ -133,6 +133,7 @@ class DatasetServiceImpl(
         getVerifiedDataset(organizationId, workspaceId, datasetId, PERMISSION_WRITE_SECURITY)
     val users = listDatasetSecurityUsers(organizationId, workspaceId, datasetId)
     require(!users.contains(datasetAccessControl.id)) { "User is already in this Dataset security" }
+    require(datasetAccessControl.id.isNotBlank()) { "id must not be blank" }
 
     val rbacSecurity =
         csmRbac.setEntityRole(
@@ -161,6 +162,10 @@ class DatasetServiceImpl(
     workspaceService.getVerifiedWorkspace(organizationId, workspaceId, PERMISSION_CREATE_CHILDREN)
     logger.debug("Registering Dataset: {}", datasetCreateRequest)
     validDatasetCreateRequest(datasetCreateRequest, filesUploaded)
+    val accessControlList = datasetCreateRequest.security?.accessControlList
+    require(accessControlList == null || accessControlList.all { it.id.isNotBlank() }) {
+      "All access control list entries must have a non-blank id"
+    }
 
     val datasetId = generateId("dataset")
     val now = Instant.now().toEpochMilli()

@@ -29,6 +29,7 @@ import com.cosmotech.api.home.runner.RunnerConstants.RUNNER_RUN_TEMPLATE
 import com.cosmotech.common.rbac.ROLE_ADMIN
 import com.cosmotech.common.rbac.ROLE_EDITOR
 import com.cosmotech.common.rbac.ROLE_NONE
+import com.cosmotech.common.rbac.ROLE_USER
 import com.cosmotech.common.rbac.ROLE_VIEWER
 import com.cosmotech.dataset.domain.DatasetAccessControl
 import com.cosmotech.dataset.domain.DatasetCreateRequest
@@ -484,6 +485,57 @@ class DatasetControllerTests : ControllerTestBase() {
                 "organizations/{organization_id}/workspaces/{workspace_id}/datasets/{dataset_id}/security/access/POST",
             ),
         )
+  }
+
+  @Test
+  fun create_dataset_access_control_with_blank_id_is_rejected() {
+    val datasetId =
+        createDatasetAndReturnId(mvc, organizationId, workspaceId, constructDatasetCreateRequest())
+
+    mvc.perform(
+            post(
+                    "/organizations/$organizationId/workspaces/$workspaceId/datasets/$datasetId/security/access",
+                )
+                .contentType(MediaType.APPLICATION_JSON)
+                .withPlatformAdminHeader()
+                .content(JSONObject(DatasetAccessControl(role = ROLE_ADMIN, id = "")).toString())
+                .accept(MediaType.APPLICATION_JSON)
+                .with(csrf()),
+        )
+        .andExpect(status().isBadRequest)
+  }
+
+  @Test
+  fun create_dataset_with_blank_access_control_id_is_rejected() {
+    val datasetCreateRequest =
+        MockMultipartFile(
+            "datasetCreateRequest",
+            null,
+            MediaType.APPLICATION_JSON_VALUE,
+            JSONObject(
+                    DatasetCreateRequest(
+                        name = "Dataset with invalid ACL",
+                        parts = mutableListOf(),
+                        security =
+                            DatasetSecurity(
+                                default = ROLE_NONE,
+                                accessControlList =
+                                    mutableListOf(DatasetAccessControl(id = "", role = ROLE_USER)),
+                            ),
+                    ),
+                )
+                .toString()
+                .byteInputStream(),
+        )
+
+    mvc.perform(
+            multipart("/organizations/$organizationId/workspaces/$workspaceId/datasets")
+                .file(datasetCreateRequest)
+                .withPlatformAdminHeader()
+                .accept(MediaType.APPLICATION_JSON)
+                .with(csrf()),
+        )
+        .andExpect(status().isBadRequest)
   }
 
   @Test

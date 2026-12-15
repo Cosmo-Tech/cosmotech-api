@@ -22,6 +22,7 @@ import com.cosmotech.common.containerregistry.ContainerRegistryService
 import com.cosmotech.common.rbac.ROLE_ADMIN
 import com.cosmotech.common.rbac.ROLE_EDITOR
 import com.cosmotech.common.rbac.ROLE_NONE
+import com.cosmotech.common.rbac.ROLE_USER
 import com.cosmotech.common.rbac.ROLE_VIEWER
 import com.cosmotech.solution.api.SolutionApiService
 import com.cosmotech.solution.domain.*
@@ -297,6 +298,29 @@ class SolutionControllerTests : ControllerTestBase() {
         .andExpect(jsonPath("$.security.accessControlList[1].id").value(NEW_USER_ID))
         .andDo(MockMvcResultHandlers.print())
         .andDo(document("organizations/{organization_id}/solutions/{solution_id}/POST"))
+  }
+
+  @Test
+  fun create_solution_with_blank_access_control_id_is_rejected() {
+    val solutionCreateRequest =
+        constructSolutionCreateRequest(
+            security =
+                SolutionSecurity(
+                    default = ROLE_NONE,
+                    accessControlList =
+                        mutableListOf(SolutionAccessControl(id = "", role = ROLE_USER)),
+                ),
+        )
+
+    mvc.perform(
+            post("/organizations/$organizationId/solutions")
+                .withPlatformAdminHeader()
+                .content(JSONObject(solutionCreateRequest).toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.APPLICATION_JSON)
+                .with(csrf()),
+        )
+        .andExpect(status().isBadRequest)
   }
 
   @Test
@@ -1483,6 +1507,22 @@ class SolutionControllerTests : ControllerTestBase() {
                 "organizations/{organization_id}/solutions/{solution_id}/security/access/POST",
             ),
         )
+  }
+
+  @Test
+  fun add_solution_security_access_with_blank_id_is_rejected() {
+    val solutionId =
+        createSolutionAndReturnId(mvc, organizationId, constructSolutionCreateRequest())
+
+    mvc.perform(
+            post("/organizations/$organizationId/solutions/$solutionId/security/access")
+                .withPlatformAdminHeader()
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(JSONObject(SolutionAccessControl(id = "", role = ROLE_USER)).toString())
+                .accept(MediaType.APPLICATION_JSON)
+                .with(csrf()),
+        )
+        .andExpect(status().isBadRequest)
   }
 
   @Test

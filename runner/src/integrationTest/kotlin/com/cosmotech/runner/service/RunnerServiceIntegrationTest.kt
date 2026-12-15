@@ -234,6 +234,35 @@ class RunnerServiceIntegrationTest : CsmTestBase() {
   }
 
   @Test
+  fun `createRunner rejects an access control entry with a blank id`() {
+    val exception =
+        assertThrows<IllegalArgumentException> {
+          runnerApiService.createRunner(
+              organizationSaved.id,
+              workspaceSaved.id,
+              makeRunnerCreateRequest(name = "Runner with invalid ACL", userName = ""),
+          )
+        }
+
+    assertEquals("All access control list entries must have a non-blank id", exception.message)
+  }
+
+  @Test
+  fun `createRunnerAccessControl rejects a blank id`() {
+    val exception =
+        assertThrows<IllegalArgumentException> {
+          runnerApiService.createRunnerAccessControl(
+              organizationSaved.id,
+              workspaceSaved.id,
+              runnerSaved.id,
+              RunnerAccessControl(id = "", role = ROLE_USER),
+          )
+        }
+
+    assertEquals("id must not be blank", exception.message)
+  }
+
+  @Test
   fun `test prototype injection runnerService in runnerApiService`() {
     assertNotEquals(runnerApiService.getRunnerService(), runnerApiService.getRunnerService())
   }

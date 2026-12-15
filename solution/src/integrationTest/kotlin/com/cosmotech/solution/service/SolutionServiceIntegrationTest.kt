@@ -101,6 +101,33 @@ class SolutionServiceIntegrationTest : CsmTestBase() {
   }
 
   @Test
+  fun `createSolution rejects an access control entry with a blank id`() {
+    val exception =
+        assertThrows<IllegalArgumentException> {
+          solutionApiService.createSolution(
+              organizationSaved.id,
+              makeSolution(userName = ""),
+          )
+        }
+
+    assertEquals("All access control list entries must have a non-blank id", exception.message)
+  }
+
+  @Test
+  fun `createSolutionAccessControl rejects a blank id`() {
+    val exception =
+        assertThrows<IllegalArgumentException> {
+          solutionApiService.createSolutionAccessControl(
+              organizationSaved.id,
+              solutionSaved.id,
+              SolutionAccessControl(id = "", role = ROLE_USER),
+          )
+        }
+
+    assertEquals("id must not be blank", exception.message)
+  }
+
+  @Test
   fun `test verify updateRunTemplate works as intended`() {
     val solution =
         makeSolution(

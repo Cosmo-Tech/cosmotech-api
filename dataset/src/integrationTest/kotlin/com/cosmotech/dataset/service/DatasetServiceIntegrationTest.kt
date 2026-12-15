@@ -143,6 +143,51 @@ class DatasetServiceIntegrationTest() : CsmTestBase() {
   }
 
   @Test
+  fun `createDataset rejects an access control entry with a blank id`() {
+    val exception =
+        assertThrows<IllegalArgumentException> {
+          datasetApiService.createDataset(
+              organizationSaved.id,
+              workspaceSaved.id,
+              DatasetCreateRequest(
+                  name = "Dataset with invalid ACL",
+                  security =
+                      DatasetSecurity(
+                          default = ROLE_NONE,
+                          accessControlList =
+                              mutableListOf(DatasetAccessControl(id = "", role = ROLE_USER)),
+                      ),
+              ),
+              emptyArray(),
+          )
+        }
+
+    assertEquals("All access control list entries must have a non-blank id", exception.message)
+  }
+
+  @Test
+  fun `createDatasetAccessControl rejects a blank id`() {
+    val dataset =
+        datasetApiService.createDataset(
+            organizationSaved.id,
+            workspaceSaved.id,
+            DatasetCreateRequest(name = "Dataset for invalid access"),
+            emptyArray(),
+        )
+    val exception =
+        assertThrows<IllegalArgumentException> {
+          datasetApiService.createDatasetAccessControl(
+              organizationSaved.id,
+              workspaceSaved.id,
+              dataset.id,
+              DatasetAccessControl(id = "", role = ROLE_USER),
+          )
+        }
+
+    assertEquals("id must not be blank", exception.message)
+  }
+
+  @Test
   fun `test createDataset with no dataset part`() {
 
     val datasetName = "Customer Dataset"
