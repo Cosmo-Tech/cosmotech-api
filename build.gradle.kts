@@ -76,7 +76,7 @@ val bcpkixVersion = "1.87"
 val keycloakAdminClientVersion = "26.0.13"
 val springdocOpenapiMcpVersion = "3.2.0"
 val springAiStarterMcpVersion = "2.0.2"
-val springAiSecurityMcpVersion = "0.1.14"
+val springAiSecurityMcpVersion = "0.1.15"
 
 // Checks
 val detektVersion = "2.0.0-alpha.6"
