@@ -106,6 +106,10 @@ class OrganizationServiceImpl(
     require(organizationCreateRequest.name.isNotBlank()) {
       "Organization name must not be null or blank"
     }
+    val accessControlList = organizationCreateRequest.security?.accessControlList
+    require(accessControlList == null || accessControlList.all { it.id.isNotBlank() }) {
+      "All access control list entries must have a non-blank id"
+    }
 
     val organizationId = generateId("organization")
     val now = Instant.now().toEpochMilli()
@@ -213,6 +217,9 @@ class OrganizationServiceImpl(
     val users = listOrganizationSecurityUsers(organizationId)
     require(!users.contains(organizationAccessControl.id)) {
       "User is already in this Organization security"
+    }
+    require(organizationAccessControl.id.isNotBlank()) {
+      "id must not be blank"
     }
 
     val rbacSecurity =

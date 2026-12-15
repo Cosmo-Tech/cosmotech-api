@@ -114,6 +114,33 @@ class WorkspaceServiceIntegrationTest : CsmTestBase() {
   }
 
   @Test
+  fun `createWorkspace rejects an access control entry with a blank id`() {
+    val exception =
+        assertThrows<IllegalArgumentException> {
+          workspaceApiService.createWorkspace(
+              organizationSaved.id,
+              makeWorkspaceCreateRequest(userName = ""),
+          )
+        }
+
+    assertEquals("All access control list entries must have a non-blank id", exception.message)
+  }
+
+  @Test
+  fun `createWorkspaceAccessControl rejects a blank id`() {
+    val exception =
+        assertThrows<IllegalArgumentException> {
+          workspaceApiService.createWorkspaceAccessControl(
+              organizationSaved.id,
+              workspaceSaved.id,
+              WorkspaceAccessControl(id = "", role = ROLE_USER),
+          )
+        }
+
+    assertEquals("id must not be blank", exception.message)
+  }
+
+  @Test
   fun `test CRUD operations on Workspace as User Admin`() {
 
     every { getCurrentAuthenticatedRoles(any()) } returns listOf("Platform.Admin")

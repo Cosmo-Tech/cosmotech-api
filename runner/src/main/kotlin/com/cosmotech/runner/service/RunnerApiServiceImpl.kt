@@ -89,6 +89,10 @@ internal class RunnerApiServiceImpl(
       workspaceId: String,
       runnerCreateRequest: RunnerCreateRequest,
   ): Runner {
+    val accessControlList = runnerCreateRequest.security?.accessControlList
+    require(accessControlList == null || accessControlList.all { it.id.isNotBlank() }) {
+      "All access control list entries must have a non-blank id"
+    }
     val runnerService =
         getRunnerService()
             .inOrganization(organizationId)
@@ -234,6 +238,7 @@ internal class RunnerApiServiceImpl(
     val users = listRunnerSecurityUsers(organizationId, workspaceId, runnerId)
 
     require(!users.contains(runnerAccessControl.id)) { "User is already in this Runner security" }
+    require(runnerAccessControl.id.isNotBlank()) { "id must not be blank" }
 
     runnerInstance.setAccessControl(runnerAccessControl)
     runnerService.saveInstance(runnerInstance.stamp())

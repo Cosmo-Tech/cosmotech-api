@@ -370,6 +370,31 @@ class RunnerControllerTests : ControllerTestBase() {
   }
 
   @Test
+  fun create_runner_with_blank_access_control_id_is_rejected() {
+    val runnerRequest =
+        constructRunnerObject(
+            solutionId = solutionId,
+            runTemplateId = RUNNER_RUN_TEMPLATE,
+            security =
+                RunnerSecurity(
+                    default = ROLE_NONE,
+                    accessControlList =
+                        mutableListOf(RunnerAccessControl(id = "", role = ROLE_VIEWER)),
+                ),
+        )
+
+    mvc.perform(
+            post("/organizations/$organizationId/workspaces/$workspaceId/runners")
+                .withPlatformAdminHeader()
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(JSONObject(runnerRequest).toString())
+                .accept(MediaType.APPLICATION_JSON)
+                .with(csrf()),
+        )
+        .andExpect(status().isBadRequest)
+  }
+
+  @Test
   fun get_runner() {
 
     val solutionName = "solution_name"
@@ -794,6 +819,29 @@ class RunnerControllerTests : ControllerTestBase() {
                 "organizations/{organization_id}/workspaces/{workspace_id}/runners/{runner_id}/security/access/POST",
             ),
         )
+  }
+
+  @Test
+  fun add_runner_security_access_with_blank_id_is_rejected() {
+    val runnerId =
+        createRunnerAndReturnId(
+            mvc,
+            organizationId,
+            workspaceId,
+            constructRunnerObject(solutionId = solutionId, runTemplateId = RUNNER_RUN_TEMPLATE),
+        )
+
+    mvc.perform(
+            post(
+                    "/organizations/$organizationId/workspaces/$workspaceId/runners/$runnerId/security/access",
+                )
+                .withPlatformAdminHeader()
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(JSONObject(RunnerAccessControl(id = "", role = ROLE_VIEWER)).toString())
+                .accept(MediaType.APPLICATION_JSON)
+                .with(csrf()),
+        )
+        .andExpect(status().isBadRequest)
   }
 
   @Test

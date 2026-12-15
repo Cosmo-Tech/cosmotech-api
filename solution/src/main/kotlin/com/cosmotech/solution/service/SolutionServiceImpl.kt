@@ -134,6 +134,10 @@ class SolutionServiceImpl(
       solutionCreateRequest: SolutionCreateRequest,
   ): Solution {
     organizationApiService.getVerifiedOrganization(organizationId, PERMISSION_CREATE_CHILDREN)
+    val accessControlList = solutionCreateRequest.security?.accessControlList
+    require(accessControlList == null || accessControlList.all { it.id.isNotBlank() }) {
+      "All access control list entries must have a non-blank id"
+    }
 
     val solutionId = generateId("solution", prependPrefix = "sol-")
     val now = Instant.now().toEpochMilli()
@@ -396,6 +400,7 @@ class SolutionServiceImpl(
     require(!users.contains(solutionAccessControl.id)) {
       "User is already in this Solution security"
     }
+    require(solutionAccessControl.id.isNotBlank()) { "id must not be blank" }
 
     val rbacSecurity =
         csmRbac.addEntityRole(

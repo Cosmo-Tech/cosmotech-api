@@ -1274,6 +1274,8 @@ components:
           type: string
           x-field-extra-annotation: "@com.redis.om.spring.annotations.Indexed"
           description: the identity id
+          minLength: 1
+          x-size-message: "cannot be empty"
         role:
           type: string
           x-field-extra-annotation: "@com.redis.om.spring.annotations.Indexed"

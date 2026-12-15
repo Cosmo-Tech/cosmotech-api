@@ -245,6 +245,24 @@ class OrganizationServiceIntegrationTest : CsmTestBase() {
     }
 
     @Test
+    fun `createOrganization with security values containing empty id`() {
+      val name = "o-connector-test-1"
+      val organizationToRegister =
+          makeOrganizationCreateRequestWithSimpleSecurity(
+              name,
+              "",
+              ROLE_USER,
+              ROLE_NONE,
+          )
+      val exception =
+          assertThrows<IllegalArgumentException> {
+            organizationApiService.createOrganization(organizationToRegister)
+          }
+
+      assertEquals("All access control list entries must have a non-blank id", exception.message)
+    }
+
+    @Test
     fun `deleteOrganization as resource admin`() {
       assertDoesNotThrow {
         val name = "o-connector-test-1"
@@ -2317,6 +2335,29 @@ class OrganizationServiceIntegrationTest : CsmTestBase() {
           )
       assertEquals(otherUserACL, otherUserACLRetrieved)
     }
+  }
+
+  @Test
+  fun `createOrganizationAccessControl with empty id`() {
+    val name = "o-connector-test-1"
+    val organizationRegistered =
+        organizationApiService.createOrganization(makeSimpleOrganizationCreateRequest(name))
+    assertThrows<CsmResourceNotFoundException> {
+      organizationApiService.getOrganizationAccessControl(
+          organizationRegistered.id,
+          OTHER_TEST_USER_ID,
+      )
+    }
+    val otherUserACL = OrganizationAccessControl(id = "", role = ROLE_VIEWER)
+    val exception =
+        assertThrows<IllegalArgumentException> {
+          organizationApiService.createOrganizationAccessControl(
+              organizationRegistered.id,
+              otherUserACL,
+          )
+        }
+
+    assertEquals("id must not be blank", exception.message)
   }
 
   @Test
