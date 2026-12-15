@@ -79,7 +79,7 @@ val springAiStarterMcpVersion = "2.0.2"
 val springAiSecurityMcpVersion = "0.1.14"
 
 // Checks
-val detektVersion = "2.0.0-alpha.6"
+val detektVersion = "2.0.0-alpha.7"
 val detektKotlinVersion = "2.4.10"
 
 // Tests
