@@ -275,8 +275,12 @@ abstract class AbstractSecurityConfiguration {
         .with(McpServerOAuth2Configurer.mcpServerOAuth2()) { mcpAuthorization ->
           val issuerUri =
               "${csmPlatformProperties.identityProvider.serverBaseUrl}/realms/${csmPlatformProperties.identityProvider.identity.tenantId}"
+          // Public MCP URL as seen by clients through the gateway (not the internal service URL).
+          val publicResourceUrl =
+              "${csmPlatformProperties.api.baseUrl}${csmPlatformProperties.api.basePath}/mcp"
           mcpAuthorization.authorizationServer(issuerUri)
           mcpAuthorization.protectedResourceMetadataCustomizer { metadata ->
+            metadata.resource(publicResourceUrl)
             metadata.authorizationServer(issuerUri)
             metadata.scope("mcp")
           }

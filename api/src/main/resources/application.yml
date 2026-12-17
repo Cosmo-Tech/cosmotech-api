@@ -70,8 +70,7 @@ csm:
       enabled: true
     api:
       # API Base Path for OpenAPI-generated controllers.
-      # Might conflict with the SpringBoot context path, hence leaving it at the root
-      base-path: /
+      base-path: "/run-api"
       base-url: "http://cosmotech-api-${csm.platform.api.version}:8080"
       version: latest
       mcp:
@@ -174,7 +173,7 @@ csm:
 springdoc:
   ai:
     mcp:
-      base-url: ${csm.platform.api.base-url}
+      base-url: "${csm.platform.api.base-url}${csm.platform.api.base-path}"
       paths-to-exclude: ${csm.platform.api.mcp.paths-to-exclude}
       enabled: ${csm.platform.api.mcp.enabled}
       dashboard-enabled : ${csm.platform.api.mcp.dashboard-enabled}
@@ -200,7 +199,7 @@ springdoc:
 
 # Aliases
 api:
-  base-path: ${csm.platform.api.base-path}
+  base-path: /
   swagger-ui:
     base-path: ${server.servlet.context-path}
   version: ${csm.platform.api.version}
