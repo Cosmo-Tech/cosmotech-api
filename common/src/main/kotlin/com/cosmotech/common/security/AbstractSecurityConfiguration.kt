@@ -163,7 +163,8 @@ val publicEndpoints =
         "/openapi/*",
         "/openapi",
         "/error",
-        "/.well-known/oauth-protected-resource"
+        "/.well-known/oauth-protected-resource",
+        "/about",
     )
 
 val restrictedCallableMethodForUsers =
